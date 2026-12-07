@@ -259,6 +259,13 @@ final class ContentBlocks
             }
             $validated = $this->validator->validate($schema, is_array($model->values) ? $model->values : [], $translations, $actor, $model->visibility, publishing: true);
             $model->forceFill(['status' => ContentStatus::Published, 'values' => $validated->values, 'definition_version' => $definition['version'], 'definition_hash' => $definitionHash, 'definition_schema' => $schema, 'definition_view' => $definition['view'], 'revision' => $model->revision + 1, 'published_by_type' => $actor instanceof SystemActor ? 'system' : ($actor instanceof Model ? $actor->getMorphClass() : $actor::class), 'published_by_id' => $actor instanceof SystemActor ? null : $actor->getAuthIdentifier(), 'published_at' => now(), 'updated_by_type' => $actor instanceof SystemActor ? 'system' : ($actor instanceof Model ? $actor->getMorphClass() : $actor::class), 'updated_by_id' => $actor instanceof SystemActor ? null : $actor->getAuthIdentifier()])->save();
+            $translationRows = $this->updateContentBlockTranslationPayloads($validated->translations);
+            $translationDefinition = $model->translationDefinition();
+            foreach ($translationRows as $locale => $attributes) {
+                $this->translationWriter->upsert($model, $translationDefinition, $locale, $attributes);
+            }
+            $this->translationWriter->deleteExcept($model, $translationDefinition, array_keys($translationRows));
+            $model->load('translations');
             $this->placements->synchronize($model, $actor);
             $this->media->synchronize($model, $schema, $validated->values, $validated->translations, $actor);
             $this->revisions->record($model, ContentRevisionEvent::Published, $actor);

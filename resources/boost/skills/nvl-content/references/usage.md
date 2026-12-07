@@ -174,8 +174,8 @@ owner admission. Returns ownerType/ownerId/group/locale, nested `blocks`, `regio
 and a version; the host chooses delivery and view assembly.
 
 `ContentReader` supplies block get/find/paginate, placements/groups/summaries,
-composition and `resolveScopes`. Scope resolution is bounded and returns localized
-values plus source information. Pagination filters are exactly `key`, `scope`,
+composition and `resolveScopes`. Scope resolution is bounded, authorizes Render
+plus View per matched block, and returns localized values plus source information. Pagination filters are exactly `key`, `scope`,
 `scope_key`, `status`, `visibility`, `definition_id`; invalid/unknown filters fail.
 
 Capture with `ContentReader::exportSnapshot($owner, $group, $actor)`. The bounded

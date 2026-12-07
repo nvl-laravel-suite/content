@@ -110,3 +110,56 @@ it('freezes the normalized final publishing payload without reapplying stale ove
     $snapshot = $snapshots->capture($owner, 'default', $actor, publishing: true);
     expect($snapshot['blocks'][0]['values'])->toBe(['text' => 'Published: Placed value'])->and($snapshot['blocks'][0]['overrides'])->toBe([])->and($snapshots->render($snapshot, 'en', $actor)['blocks'][0]['values']['text'])->toBe('Published: Placed value')->and($block->refresh()->values)->toBe(['text' => 'Base value']);
 });
+it('persists validated translations and records them in the published revision snapshot', function (): void {
+    app(ContentFieldTypeRegistry::class)->register(new PublishingTextFieldAdapter);
+    app(ContentDefinitionRegistry::class)->register(new ContentDefinitionSource(
+        key: 'localized-publishing-text',
+        name: 'Localized publishing text',
+        description: null,
+        category: 'testing',
+        version: 1,
+        view: null,
+        schema: [
+            'fields' => [
+                ['key' => 'headline', 'type' => 'publishing_text', 'label' => 'Headline', 'localized' => true, 'required' => true],
+                ['key' => 'badge', 'type' => 'publishing_text', 'label' => 'Badge', 'localized' => true, 'default' => 'New'],
+            ],
+        ],
+        allowedScopes: ['site'],
+    ));
+    $actor = SystemActor::Background;
+    app(ContentDefinitions::class)->sync($actor);
+    $block = app(ContentBlocks::class)->create([
+        'definition' => 'localized-publishing-text',
+        'key' => 'published-localized-normalization',
+        'scope' => 'site',
+        'scopeKey' => 'main-site',
+        'visibility' => ContentVisibility::Public,
+        'values' => [],
+        'translations' => [
+            'en' => ['headline' => 'Draft headline'],
+            'bg' => ['headline' => 'Чернова'],
+        ],
+        'metadata' => [],
+    ], $actor);
+
+    expect($block->translated('values', 'en'))->toBe(['headline' => 'Draft headline', 'badge' => 'New'])
+        ->and($block->translated('values', 'bg'))->toBe(['headline' => 'Чернова', 'badge' => 'New']);
+
+    $published = app(ContentBlocks::class)->publish($block, $block->revision, $actor);
+    $reloaded = $published->fresh(['translations']);
+    $revision = ContentRevision::query()
+        ->where('content_block_id', $published->id)
+        ->where('revision', $published->revision)
+        ->sole();
+
+    expect($published->status)->toBe(ContentStatus::Published)
+        ->and($published->translated('values', 'en'))->toBe(['headline' => 'Published: Draft headline', 'badge' => 'Published: New'])
+        ->and($published->translated('values', 'bg'))->toBe(['headline' => 'Published: Чернова', 'badge' => 'Published: New'])
+        ->and($reloaded?->translated('values', 'en'))->toBe(['headline' => 'Published: Draft headline', 'badge' => 'Published: New'])
+        ->and($reloaded?->translated('values', 'bg'))->toBe(['headline' => 'Published: Чернова', 'badge' => 'Published: New'])
+        ->and($revision->snapshot['translations'])->toBe([
+            'bg' => ['headline' => 'Published: Чернова', 'badge' => 'Published: New'],
+            'en' => ['headline' => 'Published: Draft headline', 'badge' => 'Published: New'],
+        ]);
+});

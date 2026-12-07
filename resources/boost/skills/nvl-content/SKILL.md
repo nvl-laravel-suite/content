@@ -41,8 +41,8 @@ Declare owner aliases and exact composition groups. Plain Eloquent owners may
 use explicit composition registration; implementing `ContentOwner` is optional
 when the registrar receives groups. Retain atomic cleanup on owner hard deletion.
 
-Rendering, snapshot capture and value-bearing placement projections authorize
-View per distinct block and owner group in addition to the operation ability.
+Rendering, scope resolution, snapshot capture and value-bearing placement projections
+authorize View per distinct block (and owner group when applicable) in addition to the operation ability.
 Anonymous live rendering requires `publicOnly=true`; immutable snapshot consumers
 must reject private blocks without consulting mutable live block state.
 

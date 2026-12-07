@@ -458,6 +458,14 @@ final class ContentReader
         }
         /** @var Collection<int, ContentBlock> $blocks */
         $blocks = $query->limit($limit + 1)->get();
+        foreach ($blocks as $block) {
+            $this->authorization->authorize(ContentAbility::View, $actor, $block, context: [
+                'scope' => $block->scope,
+                'scope_key' => $block->scope_key,
+                'locale' => $locale,
+                'public_only' => $publicOnly,
+            ]);
+        }
         if ($blocks->count() > $limit) {
             throw new ContentScopeOverflowException("Content scope resolution exceeds the configured limit of {$limit} blocks.");
         }

@@ -38,6 +38,7 @@ That group copies the full skill tree to `.agents/skills`. Avoid force-overwriti
 - `nvl-content-migrations`
 - `nvl-content-skills`
 - `nvl-content-translations`
+- `nvl-content-views`
 
 ## Configuration
 

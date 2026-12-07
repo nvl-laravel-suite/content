@@ -946,8 +946,49 @@ it('checks block visibility authority before exposing composition values', funct
         'summaries' => app(ContentReader::class)->summaries([$owner], 'default', SystemActor::Background),
         'render' => app(ContentRenderer::class)->render($owner, ['actor' => SystemActor::Background]),
         'snapshot' => app(ContentSnapshotService::class)->capture($owner, 'default', SystemActor::Background),
+        'resolveScopes' => app(ContentReader::class)->resolveScopes([['scope' => 'site', 'scopeKey' => 'main-site']], 'en', SystemActor::Background),
     })->toThrow(AuthorizationException::class);
-})->with(['placement', 'placements', 'summaries', 'render', 'snapshot']);
+})->with(['placement', 'placements', 'summaries', 'render', 'snapshot', 'resolveScopes']);
+
+it('does not expose private block values through resolveScopes under a coarse render policy', function (): void {
+    $system = SystemActor::Background;
+    $public = app(ContentBlocks::class)->create(['definition' => 'hero', 'key' => 'heading', 'scope' => 'site', 'scopeKey' => 'tenant-a', 'visibility' => ContentVisibility::Public, 'translations' => ['en' => ['title' => 'Public heading']]], $system);
+    app(ContentBlocks::class)->publish($public, $public->revision, $system);
+    $private = app(ContentBlocks::class)->create(['definition' => 'hero', 'key' => 'private-secret', 'scope' => 'site', 'scopeKey' => 'tenant-a', 'visibility' => ContentVisibility::Private, 'translations' => ['en' => ['title' => 'Top secret']]], $system);
+    app(ContentBlocks::class)->publish($private, $private->revision, $system);
+    $shadowedPrivate = app(ContentBlocks::class)->create(['definition' => 'hero', 'key' => 'heading', 'scope' => 'site', 'scopeKey' => 'default', 'visibility' => ContentVisibility::Private, 'translations' => ['en' => ['title' => 'Shadowed secret']]], $system);
+    app(ContentBlocks::class)->publish($shadowedPrivate, $shadowedPrivate->revision, $system);
+
+    $viewed = [];
+    config(['nvl-content.authorization.callback' => static function (ContentAbility $ability, mixed $actor, ?ContentBlock $block, ?Model $owner, array $context) use (&$viewed): bool {
+        if ($ability === ContentAbility::Render) {
+            return true;
+        }
+        if ($ability === ContentAbility::View && $block instanceof ContentBlock) {
+            $viewed[] = ['id' => $block->id, 'context' => $context];
+
+            return $block->visibility === ContentVisibility::Public;
+        }
+
+        return false;
+    }]);
+
+    $actor = new GenericUser(['id' => 'viewer-1']);
+    $publicResolved = app(ContentReader::class)->resolveScopes([['scope' => 'site', 'scopeKey' => 'tenant-a']], 'en', $actor);
+
+    expect($publicResolved['values'])->toBe(['heading' => ['enabled' => true, 'title' => 'Public heading']])
+        ->and($viewed)->toHaveCount(1)
+        ->and($viewed[0])->toBe([
+            'id' => $public->id,
+            'context' => ['scope' => 'site', 'scope_key' => 'tenant-a', 'locale' => 'en', 'public_only' => true],
+        ])
+        ->and(fn () => app(ContentReader::class)->resolveScopes([['scope' => 'site', 'scopeKey' => 'tenant-a']], 'en', $actor, publicOnly: false))
+        ->toThrow(AuthorizationException::class)
+        ->and(fn () => app(ContentReader::class)->resolveScopes([['scope' => 'site', 'scopeKey' => 'tenant-a']], 'en', $actor, limit: 1, publicOnly: false))
+        ->toThrow(AuthorizationException::class)
+        ->and(fn () => app(ContentReader::class)->resolveScopes([['scope' => 'site', 'scopeKey' => 'tenant-a'], ['scope' => 'site', 'scopeKey' => 'default']], 'en', $actor, publicOnly: false))
+        ->toThrow(AuthorizationException::class);
+});
 
 it('does not let anonymous rendering request private composition values', function (): void {
     $owner = TestContentOwner::query()->create(['name' => 'Owner']);

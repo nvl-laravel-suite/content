@@ -133,6 +133,7 @@ final class ContentServiceProvider extends ServiceProvider implements OwnershipI
         }
         $this->app->make(GlobalNames::class)->translations('content', __DIR__.'/../../lang', $this->app->make('translation.loader'));
         $this->publishes([__DIR__.'/../../lang' => lang_path('vendor/nvl-content')], 'nvl-content-translations');
+        $this->loadViewsFrom(__DIR__.'/../../resources/views', 'nvl-content');
         $this->registerFieldTypes($fieldTypes);
         $this->registerFieldPresets($presets);
         $this->registerReferences($references);
@@ -153,6 +154,7 @@ final class ContentServiceProvider extends ServiceProvider implements OwnershipI
         $this->optimizes('nvl:content:cache', 'nvl:content:clear', 'nvl-content');
         $this->publishes([__DIR__.'/../../config/nvl-content.php' => config_path('nvl-content.php')], 'nvl-content-config');
         $this->publishesMigrations([__DIR__.'/../../database/migrations' => database_path('migrations')], 'nvl-content-migrations');
+        $this->publishes([__DIR__.'/../../resources/views' => resource_path('views/vendor/nvl-content')], 'nvl-content-views');
         $this->publishes([__DIR__.'/../../resources/boost/skills' => base_path('.agents/skills')], 'nvl-content-skills');
     }
 

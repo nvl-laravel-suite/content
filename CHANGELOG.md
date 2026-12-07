@@ -5,6 +5,12 @@ All notable changes to `nvl/content` are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- `ContentBlocks::publish()` now persists validated translation payloads, prunes obsolete locale rows and reloads the block's `translations` relation before synchronizing placements and recording the `Published` revision snapshot, so publish-time localized normalization and defaults are retained instead of discarded.
+- `ContentServiceProvider` now ships and registers the fallback `nvl-content::blocks.default` Blade view (publishable under the `nvl-content-views` tag), so `rendering.strict_views`, `ContentDoctor` and default-view rendering work out of the box without manual host view namespace registration.
+- `ContentReader::resolveScopes()` now authorizes `ContentAbility::View` for every matched block in addition to `ContentAbility::Render`, preventing private or otherwise unauthorized blocks from being exposed (or counted for overflow) under a coarse `Render` policy.
+
 ## [7.3.0] - 2026-11-17
 
 ### Fixed

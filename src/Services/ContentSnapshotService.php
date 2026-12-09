@@ -14,7 +14,6 @@ use Nvl\Content\Contracts\ContentAuthorization;
 use Nvl\Content\Enums\ContentAbility;
 use Nvl\Content\Enums\ContentVisibility;
 use Nvl\Content\Models\ContentPlacement;
-use Nvl\Content\Ownership\ContentOwnership;
 use Nvl\Content\Schema\ContentSchema;
 use Nvl\Content\Support\ContentArrays;
 use Nvl\Content\Support\ContentConfiguration;
@@ -22,7 +21,6 @@ use Nvl\Content\Validation\ContentValueValidator;
 use Nvl\Support\Auth\CanonicalActorResolver;
 use Nvl\Support\Enums\PublicActor;
 use Nvl\Support\Enums\SystemActor;
-use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
 
 /**
  * Captures and re-renders immutable compositions for Templates and other versioned consumers.
@@ -63,15 +61,6 @@ final readonly class ContentSnapshotService
     {
         if ($actor instanceof Authenticatable) {
             $actor = $this->actors->resolve($actor);
-        }
-        $native = ContentOwnership::snapshotContext();
-        if ($native !== null || $snapshot['formatVersion'] >= 3 || $snapshot['ownershipContext'] !== null) {
-            if ($native === null || $snapshot['formatVersion'] !== 3 || $snapshot['tenantId'] !== null || $snapshot['ownershipContext'] === null || $this->json->hash($native) !== $this->json->hash($snapshot['ownershipContext'])) {
-                throw new OwnershipViolation('Content snapshot ownership differs from the admitted native owner.');
-            }
-        }
-        if ($snapshot['tenantId'] !== null) {
-            throw new OwnershipViolation('Legacy tenant snapshots require explicit native adoption.');
         }
         $this->identities->group($snapshot['group']);
         $this->assertSize($snapshot['ownerType'], $snapshot['ownerId'], $snapshot['group'], $snapshot['blocks']);
@@ -158,11 +147,8 @@ final readonly class ContentSnapshotService
             $blocks[] = ['placementId' => $placement->id, 'parentId' => $placement->parent_id, 'key' => $placement->key, 'region' => $placement->region, 'sortOrder' => $placement->sort_order, 'blockId' => $block->id, 'definitionKey' => $block->definition->key, 'definitionSchema' => $serializedSchema, 'definitionView' => $block->definition_view, 'visibility' => $block->visibility->value, 'values' => $baseValues, 'translations' => $translations, 'overrides' => $overrides, 'blockRevision' => $block->revision, 'placementRevision' => $placement->revision];
         }
         $this->assertSize($ownerType, $ownerId, $group, $blocks);
-        $tenantId = null;
-        $native = ContentOwnership::snapshotContext();
-        $format = $native !== null ? 3 : 1;
 
-        return ['ownerType' => $ownerType, 'ownerId' => $ownerId, 'group' => $group, 'blocks' => $blocks, 'version' => $this->version($ownerType, $ownerId, $group, $blocks, $tenantId, $format, $native), 'tenantId' => $tenantId, 'formatVersion' => $format, 'ownershipContext' => $native];
+        return ['ownerType' => $ownerType, 'ownerId' => $ownerId, 'group' => $group, 'blocks' => $blocks, 'version' => $this->version($ownerType, $ownerId, $group, $blocks, null, 1, null), 'tenantId' => null, 'formatVersion' => 1, 'ownershipContext' => null];
     }
 
     /**

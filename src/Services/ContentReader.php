@@ -23,7 +23,6 @@ use Nvl\Content\Enums\ContentVisibility;
 use Nvl\Content\Exceptions\ContentScopeOverflowException;
 use Nvl\Content\Models\ContentBlock;
 use Nvl\Content\Models\ContentPlacement;
-use Nvl\Content\Ownership\ContentOwnership;
 use Nvl\Content\Relations\ExactTextValueComparison;
 use Nvl\Content\Schema\ContentFieldDefinition;
 use Nvl\Content\Schema\ContentSchema;
@@ -32,8 +31,6 @@ use Nvl\Content\Support\ContentConfiguration;
 use Nvl\Media\Services\MediaModelRegistry;
 use Nvl\Support\Auth\CanonicalActorResolver;
 use Nvl\Support\Enums\SystemActor;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
-use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
 use RuntimeException;
 
 /**
@@ -43,7 +40,7 @@ use RuntimeException;
  */
 final class ContentReader
 {
-    public function __construct(private CanonicalActorResolver $actors, private ContentAuthorization $authorization, private ContentIdentityGuard $identities, private ContentOwnerRegistry $owners, private OwnershipBoundary $boundary, private ContentLocalePolicy $locales, private ContentLocalizedValues $localizedValues, private ContentCatalogCopyRegistry $copies, private ContentMediaReferences $media, private ContentSnapshotIntegrity $integrity) {}
+    public function __construct(private CanonicalActorResolver $actors, private ContentAuthorization $authorization, private ContentIdentityGuard $identities, private ContentOwnerRegistry $owners, private ContentLocalePolicy $locales, private ContentLocalizedValues $localizedValues, private ContentCatalogCopyRegistry $copies, private ContentMediaReferences $media, private ContentSnapshotIntegrity $integrity) {}
 
     /** Read an authorized native composition through the existing rendering engine.
      * @param  array{actor?: Authenticatable|SystemActor, group?: string, locale?: string, publicOnly?: bool}  $context
@@ -406,9 +403,6 @@ final class ContentReader
         foreach ($groups as $class => $ids) {
             $prototype = new $class;
             $query = $prototype->newQuery()->useWritePdo();
-            if (ContentOwnership::active()) {
-                $this->boundary->query($query, ContentOwnership::resource($prototype));
-            }
             foreach ($query->whereKey($ids)->get() as $record) {
                 if ($record::class !== $class) {
                     throw new InvalidArgumentException('Content host hydration must retain its canonical capability class.');
@@ -569,7 +563,7 @@ final class ContentReader
         $owner = $access->canonicalSource($ownerId, $group, $grantId);
         $ownerKey = $owner->getKey();
         if ($owner::class !== $this->owners->model($ownerAlias) || (! is_int($ownerKey) && ! is_string($ownerKey)) || (string) $ownerKey !== $ownerId) {
-            throw new OwnershipViolation('The catalog authorizer returned another source identity.');
+            throw new InvalidArgumentException('The catalog authorizer returned another source identity.');
         }
         $snapshot = $owner->getAttribute('content_snapshot');
         $revision = $owner->getAttribute('revision');
@@ -579,11 +573,6 @@ final class ContentReader
         $snapshot = ContentArrays::stringMap($snapshot, 'catalog Content snapshot');
         $this->integrity->assertValid($snapshot);
         /** @var array{ownerType:string,ownerId:string,group:string,blocks:list<array{placementId:string,parentId:string|null,key:string,region:string,sortOrder:int,blockId:string,definitionKey:string,definitionSchema:array<string,mixed>,definitionView:string|null,visibility:string,values:array<string, mixed>,translations:array<string, array<string, mixed>>,overrides:array<string, mixed>,blockRevision:int,placementRevision:int}>,version:string,tenantId:string|null,formatVersion:int,ownershipContext:array<string,mixed>|null} $snapshot */
-        if (ContentOwnership::declared()) {
-            if ($snapshot['ownerType'] !== $owner->getMorphClass() || $snapshot['ownerId'] !== $ownerId || $snapshot['group'] !== $group || $snapshot['formatVersion'] !== 3 || $snapshot['tenantId'] !== null || $snapshot['ownershipContext'] !== ['mode' => 'central', 'owner' => null]) {
-                throw new OwnershipViolation('Catalog Content must be an exact native central snapshot.');
-            }
-        }
         $mediaIds = [];
         foreach ($snapshot['blocks'] as $block) {
             $schema = ContentSchema::fromArray($block['definitionSchema']);
@@ -606,14 +595,9 @@ final class ContentReader
         if ($actor instanceof Authenticatable) {
             $actor = $this->actors->resolve($actor);
         }
-        $native = ContentOwnership::snapshotContext();
-        if ($native === null) {
-            throw new OwnershipViolation('Content catalog import requires an admitted native owner.');
-        }
-
         $target = $this->owners->canonical($target);
         if ($this->exportForCopy($source['ownerAlias'], $source['ownerId'], $source['group'], $source['grantId']) != $source) {
-            throw new OwnershipViolation('Content catalog snapshot is stale or forged.');
+            throw new InvalidArgumentException('Content catalog snapshot is stale or forged.');
         }
         $this->authorization->authorize(ContentAbility::Render, $actor, owner: $target, context: ['snapshot' => 'import']);
         foreach ($source['snapshot']['blocks'] as $block) {
@@ -624,8 +608,8 @@ final class ContentReader
         $targetId = $this->owners->id($target);
         $this->owners->assertGroup($target, $source['group']);
         foreach ($source['mediaIds'] as $sourceId) {
-            $destinationId = $mediaMap[$sourceId] ?? throw new OwnershipViolation("Missing copied Media mapping for [{$sourceId}].");
-            $this->boundary->query(MediaModelRegistry::query(), 'media.assets')->whereKey($destinationId)->firstOrFail();
+            $destinationId = $mediaMap[$sourceId] ?? throw new InvalidArgumentException("Missing copied Media mapping for [{$sourceId}].");
+            MediaModelRegistry::query()->whereKey($destinationId)->firstOrFail();
         }
         $placementIds = [];
         $blockIds = [];
@@ -641,13 +625,13 @@ final class ContentReader
             }
             $data['translations'] = array_map(fn (array $values): array => $this->media->replace($schema, $values, $mediaMap), $block['translations']);
             $data['placementId'] = $placementIds[$block['placementId']];
-            $data['parentId'] = $block['parentId'] === null ? null : $placementIds[$block['parentId']] ?? throw new OwnershipViolation('Content snapshot parent is missing.');
+            $data['parentId'] = $block['parentId'] === null ? null : $placementIds[$block['parentId']] ?? throw new InvalidArgumentException('Content snapshot parent is missing.');
             $data['blockId'] = $blockIds[$block['blockId']];
 
             return $data;
         }, $source['snapshot']['blocks']);
 
-        return $this->integrity->rebind($source['snapshot'], $targetType, $targetId, $native, $blocks);
+        return $this->integrity->rebind($source['snapshot'], $targetType, $targetId, [], $blocks);
     }
 
     /** @param list<ContentFieldDefinition> $fields */
@@ -655,7 +639,7 @@ final class ContentReader
     {
         foreach ($fields as $field) {
             if (in_array($field->type, ['reference', 'reference_list'], true)) {
-                throw new OwnershipViolation('Content catalog references require explicit target mappings; this copy has none.');
+                throw new InvalidArgumentException('Content catalog references require explicit target mappings; this copy has none.');
             }
             $this->importContentSnapshotAssertPortable($field->fields);
             if ($field->item !== null) {

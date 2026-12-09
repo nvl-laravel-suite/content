@@ -28,7 +28,7 @@ use Symfony\Component\Process\Process;
 uses(StandaloneContentTestCase::class);
 
 it('compiles synchronizes and edits localized Content without optional Media providers', function (): void {
-    expect(app()->getLoadedProviders())->not->toHaveKeys(['Nvl\\Media\\Providers\\MediaServiceProvider', 'Nvl\\Ownership\\Providers\\OwnershipServiceProvider']);
+    expect(app()->getLoadedProviders())->not->toHaveKey('Nvl\\Media\\Providers\\MediaServiceProvider');
     $plan = app(ContentDefinitions::class)->sync(SystemActor::Background);
     expect($plan['create'])->toBe(['standalone-copy'])->and($plan['applied'])->toBeTrue();
     $block = app(ContentBlocks::class)->create([

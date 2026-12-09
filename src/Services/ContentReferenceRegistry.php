@@ -5,14 +5,9 @@ declare(strict_types=1);
 namespace Nvl\Content\Services;
 
 use Illuminate\Contracts\Container\Container;
-use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use Nvl\Content\Contracts\ContentReferenceResolver;
-use Nvl\Content\Contracts\OwnershipSafeContentReferenceResolver;
-use Nvl\Content\Ownership\ContentOwnership;
 use Nvl\Content\Validation\ContentValidationContext;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
-use Nvl\Support\Ownership\Exceptions\OwnershipViolation;
 
 /**
  * Allowlist for schema-declared references.
@@ -24,8 +19,8 @@ final class ContentReferenceRegistry
     /** @var array<string, class-string<ContentReferenceResolver>> */
     private array $resolvers = [];
 
-    /** Create the reference allowlist and its tenant-safety boundary. */
-    public function __construct(private readonly Container $container, private readonly ContentPayloadGuard $guard, private readonly OwnershipBoundary $tenancy) {}
+    /** Create the reference allowlist. */
+    public function __construct(private readonly Container $container, private readonly ContentPayloadGuard $guard) {}
 
     /** Register one stable reference alias and compatible resolver class. */
     public function register(string $alias, string $resolver): void
@@ -61,7 +56,6 @@ final class ContentReferenceRegistry
     public function assertExists(string $alias, string $identifier, ContentValidationContext $context): void
     {
         $resolver = $this->resolver($alias);
-        $this->assertTenantRecord($resolver, $identifier, $context);
         if (! $resolver->exists($identifier, $context)) {
             throw new InvalidArgumentException("Content reference [{$alias}:{$identifier}] does not exist or is unavailable.");
         }
@@ -73,7 +67,6 @@ final class ContentReferenceRegistry
     public function display(string $alias, string $identifier, ContentValidationContext $context): ?array
     {
         $resolver = $this->resolver($alias);
-        $this->assertTenantRecord($resolver, $identifier, $context);
         $display = $resolver->display($identifier, $context);
         if ($display !== null) {
             $this->guard->referenceDisplay($display);
@@ -113,31 +106,5 @@ final class ContentReferenceRegistry
         }
 
         return $resolver;
-    }
-
-    /** Deny legacy or foreign dynamic resolvers before existence/display output is consumed. */
-    private function assertTenantRecord(ContentReferenceResolver $resolver, string $identifier, ContentValidationContext $context): void
-    {
-        if (ContentOwnership::declared()) {
-            if (! $resolver instanceof OwnershipSafeContentReferenceResolver) {
-                throw new OwnershipViolation('Owned Content references require their canonical record adapter.');
-            }
-            $record = $resolver->ownershipRecord($identifier, $context);
-            if (! $record instanceof Model) {
-                throw new OwnershipViolation('A Content reference is unavailable in the admitted owner.');
-            }
-            $key = $record->getKey();
-            if (! $record->exists || ! is_string($key) && ! is_int($key) || (string) $key !== $identifier || $record->isDirty($record->getKeyName())) {
-                throw new OwnershipViolation('Content references require the exact requested persisted key.');
-            }
-            $resource = ContentOwnership::resource($record);
-            $this->tenancy->assertRecord($record, $resource);
-            $fresh = $this->tenancy->query($record->newQuery(), $resource)->whereKey($key)->first();
-            if ($fresh === null || $fresh->getKey() !== $key) {
-                throw new OwnershipViolation('Content reference no longer exists in canonical storage.');
-            }
-
-            return;
-        }
     }
 }

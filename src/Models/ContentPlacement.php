@@ -13,12 +13,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Nvl\Content\Database\Factories\ContentPlacementFactory;
-use Nvl\Content\Models\Concerns\OwnsContentChild;
 use Nvl\Content\Relations\StringBelongsTo;
 use Nvl\Content\Services\ContentModelRegistry;
 use Nvl\Content\Support\ContentConfiguration;
 use Nvl\Support\Config\PackageStorage;
-use Nvl\Support\Ownership\Contracts\Ownable;
 
 /**
  * Ordered placement of a reusable block within an allowlisted owner.
@@ -42,15 +40,12 @@ use Nvl\Support\Ownership\Contracts\Ownable;
  *
  * @api
  */
-final class ContentPlacement extends Model implements Ownable
+final class ContentPlacement extends Model
 {
     /** @use HasFactory<ContentPlacementFactory> */
     use HasFactory;
 
     use HasUuids;
-    use OwnsContentChild;
-
-    public const string OWNERSHIP_RESOURCE = 'content.placements';
 
     public const string DEFAULT_GROUP = 'default';
 

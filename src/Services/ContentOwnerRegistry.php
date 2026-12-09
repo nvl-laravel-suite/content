@@ -9,9 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 use InvalidArgumentException;
 use Nvl\Content\Contracts\ContentOwner;
 use Nvl\Content\Contracts\ContentOwnerRegistrar;
-use Nvl\Content\Ownership\ContentOwnership;
 use Nvl\Support\OwnerRegistry;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
  * Declares Content capabilities while preserving native Laravel owner identities.
@@ -27,7 +25,7 @@ final class ContentOwnerRegistry implements ContentOwnerRegistrar
     private array $declaredGroups = [];
 
     /** Retain Content's allowlist, validation and native owner identity boundaries. */
-    public function __construct(private readonly ContentIdentityGuard $identities, private readonly OwnershipBoundary $tenancy, private readonly OwnerRegistry $identitiesRegistry) {}
+    public function __construct(private readonly ContentIdentityGuard $identities, private readonly OwnerRegistry $identitiesRegistry) {}
 
     /**
      * Register one stable owner alias and its Content-capable Eloquent model.
@@ -102,7 +100,7 @@ final class ContentOwnerRegistry implements ContentOwnerRegistrar
     public function type(Model $owner): string
     {
         foreach ($this->models as $alias => $model) {
-            if ($owner instanceof $model && (! ContentOwnership::declared() || $owner::class === $model)) {
+            if ($owner instanceof $model) {
                 return $owner->getMorphClass();
             }
         }
@@ -119,9 +117,6 @@ final class ContentOwnerRegistry implements ContentOwnerRegistrar
         $canonical = $query->whereKey($id)->first();
         if (! $canonical instanceof Model) {
             throw new InvalidArgumentException('The supplied Content owner no longer exists.');
-        }
-        if (ContentOwnership::active()) {
-            $this->tenancy->assertRecord($canonical, ContentOwnership::resource($canonical));
         }
 
         return $id;
@@ -260,9 +255,6 @@ final class ContentOwnerRegistry implements ContentOwnerRegistrar
         $key = $owner->getKey();
         if (! is_int($key) && ! is_string($key) || (string) $key !== $identifier) {
             throw new InvalidArgumentException("Resolved content owner [{$alias}] does not match identifier [{$identifier}].");
-        }
-        if (ContentOwnership::active()) {
-            $this->tenancy->assertRecord($owner, ContentOwnership::resource($owner));
         }
 
         return $owner;

@@ -17,13 +17,10 @@ use Nvl\Content\Casts\ContentSchemaCast;
 use Nvl\Content\Database\Factories\ContentBlockFactory;
 use Nvl\Content\Enums\ContentStatus;
 use Nvl\Content\Enums\ContentVisibility;
-use Nvl\Content\Ownership\ContentOwnership;
 use Nvl\Content\Schema\ContentSchema;
 use Nvl\Content\Services\ContentModelRegistry;
 use Nvl\Content\Support\ContentConfiguration;
 use Nvl\Support\Config\PackageStorage;
-use Nvl\Support\Ownership\Contracts\Ownable;
-use Nvl\Support\Ownership\Traits\HasOwnership;
 use Nvl\Translatable\Contracts\TranslatableModel;
 use Nvl\Translatable\Enums\TranslationMutationPolicy;
 use Nvl\Translatable\RelatedTranslationDefinition;
@@ -60,15 +57,14 @@ use Nvl\Translatable\Translatable;
  *
  * @api
  */
-class ContentBlock extends Model implements Ownable, TranslatableModel
+class ContentBlock extends Model implements TranslatableModel
 {
-    use HasOwnership;
+    /** @use HasFactory<ContentBlockFactory> */
+    use HasFactory;
 
-    /** Central source blocks require an explicit owning subclass capability. */
-    public static function allowsCentralCatalog(): bool
-    {
-        return false;
-    }
+    use HasUuids;
+    use SoftDeletes;
+    use Translatable;
 
     /** Resolve native route binding through the configured root.
      * @param  mixed  $value
@@ -81,7 +77,7 @@ class ContentBlock extends Model implements Ownable, TranslatableModel
         return $model->newQuery()->where($field ?? $model->getRouteKeyName(), $value)->first();
     }
 
-    /** Preserve ownership on explicit trashed bindings.
+    /** Resolve explicit trashed bindings through the configured root.
      * @param  mixed  $value
      * @param  string|null  $field
      */
@@ -91,15 +87,6 @@ class ContentBlock extends Model implements Ownable, TranslatableModel
 
         return $model->newQuery()->withTrashed()->where($field ?? $model->getRouteKeyName(), $value)->first();
     }
-
-    /** @use HasFactory<ContentBlockFactory> */
-    use HasFactory;
-
-    use HasUuids;
-    use SoftDeletes;
-    use Translatable;
-
-    public const string OWNERSHIP_RESOURCE = 'content.blocks';
 
     /** @var list<string> */
     protected $fillable = ['definition_id', 'key', 'scope', 'scope_key', 'status', 'visibility', 'values', 'metadata', 'definition_version', 'definition_hash', 'definition_schema', 'definition_view', 'revision', 'published_by_type', 'published_by_id', 'published_at', 'created_by_type', 'created_by_id', 'updated_by_type', 'updated_by_id'];
@@ -112,7 +99,7 @@ class ContentBlock extends Model implements Ownable, TranslatableModel
     {
         $locales = ContentConfiguration::stringList('nvl-content.locales.available');
 
-        return new RelatedTranslationDefinition(translationModel: ContentBlockTranslation::class, foreignKey: 'content_block_id', fields: ['values'], locales: $locales !== [] ? $locales : null, mutationPolicy: TranslationMutationPolicy::OwningServiceOnly, ownershipResource: ContentOwnership::declared() ? self::OWNERSHIP_RESOURCE : null);
+        return new RelatedTranslationDefinition(translationModel: ContentBlockTranslation::class, foreignKey: 'content_block_id', fields: ['values'], locales: $locales !== [] ? $locales : null, mutationPolicy: TranslationMutationPolicy::OwningServiceOnly);
     }
 
     /** Resolve the configured native table owned by this model. */

@@ -30,9 +30,7 @@ final readonly class ContentStorageRegistry implements ContentStorage
     /** Determine whether the configured Content root declares primary ownership. */
     public function owned(): bool
     {
-        $class = $this->models->blockClass();
-
-        return $class::ownershipDefinition()->strategy !== 'unscoped';
+        return false;
     }
 
     /** @return Builder<ContentBlock> */

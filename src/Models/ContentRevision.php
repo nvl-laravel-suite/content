@@ -10,11 +10,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Nvl\Content\Database\Factories\ContentRevisionFactory;
 use Nvl\Content\Enums\ContentRevisionEvent;
-use Nvl\Content\Models\Concerns\OwnsContentChild;
 use Nvl\Content\Services\ContentModelRegistry;
 use Nvl\Content\Support\ContentConfiguration;
 use Nvl\Support\Config\PackageStorage;
-use Nvl\Support\Ownership\Contracts\Ownable;
 
 /**
  * Immutable audit snapshot created by public block mutations.
@@ -32,15 +30,12 @@ use Nvl\Support\Ownership\Contracts\Ownable;
  *
  * @nvl-consumer-read id
  */
-final class ContentRevision extends Model implements Ownable
+final class ContentRevision extends Model
 {
     /** @use HasFactory<ContentRevisionFactory> */
     use HasFactory;
 
     use HasUuids;
-    use OwnsContentChild;
-
-    public const string OWNERSHIP_RESOURCE = 'content.revisions';
 
     /** @var list<string> */
     protected $fillable = ['content_block_id', 'revision', 'event', 'snapshot', 'actor_type', 'actor_id'];

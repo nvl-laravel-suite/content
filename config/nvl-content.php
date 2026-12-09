@@ -8,7 +8,6 @@ use Nvl\Content\Services\ConfiguredContentAuthorization;
 /** Complete runtime defaults; publication sections are declared in ../resources/config/sections.json. */
 return [
     'models' => ['block' => ContentBlock::class],
-    'ownership' => ['owner_resources' => []],
     'connection' => null,
     'tables' => ['definitions' => ContentTables::Definitions, 'blocks' => ContentTables::Blocks, 'blocks_i18n' => ContentTables::BlocksI18n, 'placements' => ContentTables::Placements, 'revisions' => ContentTables::Revisions],
     'migrations' => ['enabled' => true],

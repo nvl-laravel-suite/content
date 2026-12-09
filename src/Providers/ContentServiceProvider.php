@@ -37,8 +37,6 @@ use Nvl\Content\FieldTypes\RichTextFieldTypeAdapter;
 use Nvl\Content\FieldTypes\StringFieldTypeAdapter;
 use Nvl\Content\FieldTypes\StructuredFieldTypeAdapter;
 use Nvl\Content\Models\ContentPlacement;
-use Nvl\Content\Ownership\ContentAdoptionAdapter as OwnershipContentAdoptionAdapter;
-use Nvl\Content\Ownership\ContentResourceRegistrar as OwnershipContentResourceRegistrar;
 use Nvl\Content\Services\CompiledContentDefinitionCache;
 use Nvl\Content\Services\ConfiguredContentAuthorization;
 use Nvl\Content\Services\ContentCatalogCopyRegistry;
@@ -61,12 +59,9 @@ use Nvl\Content\Support\ContentArrays;
 use Nvl\Content\Support\ContentConfiguration;
 use Nvl\Content\Support\ContentOwnerDeletionBridge;
 use Nvl\Content\Support\ContentUriSchemePolicy;
-use Nvl\Ownership\Services\OwnershipAdoptionRegistry;
 use Nvl\Support\Doctor\PackageDoctorContributor;
 use Nvl\Support\Globals\GlobalNames;
 use Nvl\Support\OwnerRegistry;
-use Nvl\Support\Ownership\Contracts\OwnershipIntegratedProvider;
-use Nvl\Support\Ownership\Services\OwnershipResourceRegistry;
 use Nvl\Support\Providers\SupportServiceProvider;
 use Nvl\Support\Traits\MergesPackageConfiguration;
 use Nvl\Support\Traits\RegistersNamespacedResources;
@@ -77,7 +72,7 @@ use Symfony\Component\Console\Input\ArgvInput;
 /**
  * Registers the standalone, headless Content package.
  */
-final class ContentServiceProvider extends ServiceProvider implements OwnershipIntegratedProvider
+final class ContentServiceProvider extends ServiceProvider
 {
     use MergesPackageConfiguration;
     use RegistersNamespacedResources;
@@ -127,10 +122,6 @@ final class ContentServiceProvider extends ServiceProvider implements OwnershipI
     /** Compile the package capabilities and register framework integration. */
     public function boot(TranslationResourceRegistry $translationResources, ContentDefinitionRegistry $definitions, ContentDefinitionMigrationRegistry $definitionMigrations, ContentFieldPresetRegistry $presets, ContentFieldTypeRegistry $fieldTypes, ContentOwnerRegistry $owners, ContentReferenceRegistry $references, ContentOwnerDeletion $ownerDeletion): void
     {
-        $this->app->make(OwnershipContentResourceRegistrar::class)->register($this->app->make(OwnershipResourceRegistry::class));
-        if ($this->app->bound(OwnershipAdoptionRegistry::class)) {
-            $this->app->make(OwnershipAdoptionRegistry::class)->register('content', OwnershipContentAdoptionAdapter::class);
-        }
         $this->app->make(GlobalNames::class)->translations('content', __DIR__.'/../../lang', $this->app->make('translation.loader'));
         $this->publishes([__DIR__.'/../../lang' => lang_path('vendor/nvl-content')], 'nvl-content-translations');
         $this->loadViewsFrom(__DIR__.'/../../resources/views', 'nvl-content');

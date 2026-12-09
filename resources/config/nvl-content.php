@@ -8,7 +8,6 @@ use Nvl\Content\Services\ConfiguredContentAuthorization;
 /** Common published defaults; advanced defaults remain in the package configuration. */
 return [
     'models' => ['block' => ContentBlock::class],
-    'ownership' => ['owner_resources' => []],
     'connection' => null,
     'tables' => ['definitions' => ContentTables::Definitions, 'blocks' => ContentTables::Blocks, 'blocks_i18n' => ContentTables::BlocksI18n, 'placements' => ContentTables::Placements, 'revisions' => ContentTables::Revisions],
     'migrations' => ['enabled' => true],

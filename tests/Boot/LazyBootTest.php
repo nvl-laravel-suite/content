@@ -6,7 +6,6 @@ use Nvl\Content\Services\ContentDefinitionRegistry;
 use Nvl\Content\Services\ContentDoctor;
 use Nvl\Content\Services\ContentModelRegistry;
 use Nvl\Content\Tests\Fixtures\LazyBootContentTestCase;
-use Nvl\Support\Ownership\Exceptions\OwnershipConfigurationInvalid;
 
 uses(LazyBootContentTestCase::class);
 
@@ -32,6 +31,6 @@ it('keeps reporting an invalid definition source on every use instead of serving
 
 it('validates the configured block root on first use of the model registry instead of on every boot', function (): void {
     expect(app()->isBooted())->toBeTrue()
-        ->and(fn () => ContentModelRegistry::modelClass())->toThrow(OwnershipConfigurationInvalid::class, 'required package casts')
-        ->and(fn () => ContentModelRegistry::query())->toThrow(OwnershipConfigurationInvalid::class);
+        ->and(fn () => ContentModelRegistry::modelClass())->toThrow(InvalidArgumentException::class, 'required package casts')
+        ->and(fn () => ContentModelRegistry::query())->toThrow(InvalidArgumentException::class);
 });

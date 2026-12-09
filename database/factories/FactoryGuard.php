@@ -4,16 +4,12 @@ declare(strict_types=1);
 
 namespace Nvl\Content\Database\Factories;
 
-use Illuminate\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use InvalidArgumentException;
-use Nvl\Content\Ownership\ContentOwnership;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
-use Nvl\Support\Ownership\Services\OwnershipResourceRegistry;
 
 /**
- * Checks fixture identities against native persistence and native ownership admission.
+ * Checks fixture identities against native persistence.
  *
  * @internal
  */
@@ -39,11 +35,6 @@ final class FactoryGuard
         }
         if ($parent->getConnection() !== $child->getConnection()) {
             throw new InvalidArgumentException('Factory parents and children require the same effective connection.');
-        }
-        if (ContentOwnership::declared()) {
-            $container = Container::getInstance();
-            $resource = $container->make(OwnershipResourceRegistry::class)->forModel($parent);
-            $container->make(OwnershipBoundary::class)->assertRecord($parent, $resource->key);
         }
     }
 
@@ -72,19 +63,13 @@ final class FactoryGuard
         return $owner;
     }
 
-    /** Apply admitted root ownership without activating or adopting Ownership. */
-    public static function root(Model $model, string $resource): void
-    {
-        if (ContentOwnership::declared()) {
-            $model->forceFill(Container::getInstance()->make(OwnershipBoundary::class)->attributes($resource));
-        }
-    }
+    /** Confirm one real root fixture model. */
+    public static function root(Model $model, string $resource): void {}
 
-    /** Copy persisted parent ownership after native admission. */
-    public static function inherit(Model $model, Model $parent, bool $withOwnershipKey = false): void
+    /** Confirm one real parent before creating a dependent fixture. */
+    public static function inherit(Model $model, Model $parent): void
     {
         self::parent($parent, $model);
-
     }
 
     private function __construct() {}

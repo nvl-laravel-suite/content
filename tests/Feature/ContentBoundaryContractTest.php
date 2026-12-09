@@ -56,7 +56,6 @@ use Nvl\Media\Models\Media;
 use Nvl\Support\Enums\PublicActor;
 use Nvl\Support\Enums\SystemActor;
 use Nvl\Support\OwnerRegistry;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 it('round trips typed composition snapshots through the Eloquent cast', function (): void {
     $model = new class extends Model {};
@@ -252,7 +251,7 @@ it('enforces media shape availability visibility MIME and authorization boundari
 });
 it('fails closed for invalid owner registrations identities and group declarations', function (): void {
     $originalMorphMap = Relation::morphMap();
-    $registry = new ContentOwnerRegistry(app(ContentIdentityGuard::class), app(OwnershipBoundary::class), app(OwnerRegistry::class));
+    $registry = new ContentOwnerRegistry(app(ContentIdentityGuard::class), app(OwnerRegistry::class));
     $plainModel = new class extends Model {};
     $validOwner = new class extends Model implements ContentOwner
     {

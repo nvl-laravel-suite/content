@@ -64,7 +64,6 @@ use Nvl\Content\Validation\ContentValidationContext;
 use Nvl\Content\Validation\ContentValueValidator;
 use Nvl\Support\Enums\PublicActor;
 use Nvl\Support\Enums\SystemActor;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 beforeEach(function (): void {
     $this->contentContractMorphMap = Relation::morphMap();
@@ -728,7 +727,7 @@ it('keeps the first orphaned timestamp across later definition syncs', function 
         ->and($removed->is_active)->toBeFalse();
 });
 it('exposes the registered reference aliases without resolving them', function (): void {
-    $registry = new ContentReferenceRegistry(app(), app(ContentPayloadGuard::class), app(OwnershipBoundary::class));
+    $registry = new ContentReferenceRegistry(app(), app(ContentPayloadGuard::class));
     expect($registry->has('missing'))->toBeFalse();
 });
 it('requires definition version progression for contract changes', function (): void {

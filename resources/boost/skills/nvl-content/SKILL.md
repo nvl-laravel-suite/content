@@ -1,6 +1,6 @@
 ---
 name: nvl-content
-description: Use when integrating nvl/content code-owned block definitions, typed localized values, reusable blocks, owner placements, rendering, snapshots, definition migrations or optional Media/Ownership.
+description: Use when integrating nvl/content code-owned block definitions, typed localized values, reusable blocks, owner placements, rendering, snapshots, definition migrations or optional Media.
 ---
 
 # NVL Content
@@ -33,7 +33,7 @@ Do not use a database-only editor to replace the deployment-owned catalog.
 
 Bind `ContentAuthorization` or configure the host callback; the default denies.
 Pass an explicit actor. Native services refresh Eloquent actors and canonical
-owners through retained host scopes even without Ownership. External principals
+owners through retained host scopes. External principals
 retain their provider-owned freshness contract and need a nonnull identity.
 Public/background enums are identities, not automatic policy grants.
 
@@ -66,7 +66,7 @@ placements and revisions have no replacement selector. Added fields need host mi
 Text-only Content needs no Media runtime. Enable `nvl-content.media.enabled`
 explicitly for Media fields, retaining native asset/owner authorization and slots.
 Private URL issuance uses the explicit actor and Media's per-disk lifetime bound.
-The host owns delivery routes. Native Ownership requires reviewed model adoption.
+The host owns delivery routes.
 
 ## Atomicity and verification
 

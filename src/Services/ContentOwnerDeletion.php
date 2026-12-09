@@ -5,15 +5,12 @@ declare(strict_types=1);
 namespace Nvl\Content\Services;
 
 use Closure;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use InvalidArgumentException;
 use Nvl\Content\Exceptions\ContentOwnerDeletionCancelled;
 use Nvl\Content\Models\ContentPlacement;
-use Nvl\Content\Ownership\ContentOwnership;
 use Nvl\Support\Enums\SystemActor;
-use Nvl\Support\Ownership\Contracts\OwnershipModelPersistence;
 use Throwable;
 
 /**
@@ -24,7 +21,7 @@ use Throwable;
 final readonly class ContentOwnerDeletion
 {
     /** Retain the canonical services and immutable inputs for this workflow. */
-    public function __construct(private ContentOwnerRegistry $owners, private ContentIdentityGuard $identities, private ContentPlacementOwnerLock $locks, private ContentMediaSynchronizer $media, private OwnershipModelPersistence $persistence) {}
+    public function __construct(private ContentOwnerRegistry $owners, private ContentIdentityGuard $identities, private ContentPlacementOwnerLock $locks, private ContentMediaSynchronizer $media) {}
 
     /**
      * Delete an owner and its Content usages under every declared composition lock.
@@ -70,35 +67,22 @@ final readonly class ContentOwnerDeletion
             }
             $existed = $owner->exists;
             try {
-                $perform = function () use ($owner, $ownerKey, $delete, $connection): ?bool {
-                    return $connection->transaction(function () use ($owner, $ownerKey, $delete): ?bool {
-                        $owner->newQuery()->withoutGlobalScope(SoftDeletingScope::class)->whereKey($owner->getKey())->lockForUpdate()->firstOrFail();
-                        $placements = ContentPlacement::query()->where('owner_type', $owner->getMorphClass())->where('owner_id', (string) $ownerKey)->orderBy('id')->lockForUpdate()->get();
-                        if (ContentOwnership::declared()) {
-                            $this->deleteOwnedPlacements($placements);
-                            $deleted = $delete();
-                            if ($deleted !== true) {
-                                throw new ContentOwnerDeletionCancelled($deleted);
-                            }
-
-                            return true;
+                return $connection->transaction(function () use ($owner, $ownerKey, $delete): ?bool {
+                    $owner->newQuery()->withoutGlobalScope(SoftDeletingScope::class)->whereKey($owner->getKey())->lockForUpdate()->firstOrFail();
+                    $placements = ContentPlacement::query()->where('owner_type', $owner->getMorphClass())->where('owner_id', (string) $ownerKey)->orderBy('id')->lockForUpdate()->get();
+                    $deleted = $delete();
+                    if ($deleted !== true) {
+                        return $deleted;
+                    }
+                    foreach ($placements as $placement) {
+                        $this->media->detachAll($placement, SystemActor::Background);
+                        if ($placement->delete() !== true) {
+                            throw new InvalidArgumentException('Content placement deletion was canceled.');
                         }
-                        $deleted = $delete();
-                        if ($deleted !== true) {
-                            return $deleted;
-                        }
-                        foreach ($placements as $placement) {
-                            $this->media->detachAll($placement, SystemActor::Background);
-                            if ($placement->delete() !== true) {
-                                throw new InvalidArgumentException('Content placement deletion was canceled.');
-                            }
-                        }
+                    }
 
-                        return true;
-                    });
-                };
-
-                return ContentOwnership::declared() ? $this->persistence->delete($owner, $perform) : $perform();
+                    return true;
+                });
             } catch (Throwable $exception) {
                 $owner->exists = $existed;
                 if ($exception instanceof ContentOwnerDeletionCancelled) {
@@ -107,33 +91,6 @@ final readonly class ContentOwnerDeletion
                 throw $exception;
             }
         });
-    }
-
-    /** Remove leaves before parents while the canonical host still exists.
-     * @param  Collection<int,ContentPlacement>  $placements
-     */
-    private function deleteOwnedPlacements(Collection $placements): void
-    {
-        $remaining = $placements->keyBy('id');
-        while ($remaining->isNotEmpty()) {
-            $parents = [];
-            foreach ($remaining as $placement) {
-                if ($placement->parent_id !== null) {
-                    $parents[$placement->parent_id] = true;
-                }
-            }
-            $leaves = $remaining->reject(static fn (ContentPlacement $placement): bool => isset($parents[$placement->id]));
-            if ($leaves->isEmpty()) {
-                throw new InvalidArgumentException('Content placement deletion requires an acyclic canonical tree.');
-            }
-            foreach ($leaves as $placement) {
-                $this->media->detachAll($placement, SystemActor::Background);
-                if ($placement->delete() !== true) {
-                    throw new InvalidArgumentException('Content placement deletion was canceled.');
-                }
-            }
-            $remaining = $remaining->except($leaves->modelKeys());
-        }
     }
 
     /**

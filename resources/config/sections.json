@@ -19,7 +19,6 @@
                 "migrations.enabled",
                 "models.block",
                 "owners",
-                "ownership.owner_resources",
                 "presets",
                 "references",
                 "required_definition_paths",

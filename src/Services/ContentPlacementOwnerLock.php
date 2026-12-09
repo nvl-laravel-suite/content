@@ -11,7 +11,6 @@ use Illuminate\Support\Facades\Cache;
 use InvalidArgumentException;
 use Nvl\Content\Support\ContentConfiguration;
 use Nvl\Support\Config\PackageOptions;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 /**
  * Serializes placement tree mutations on a stable owner-group lock key.
@@ -21,7 +20,7 @@ use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 final readonly class ContentPlacementOwnerLock
 {
     /** Retain the canonical services and immutable inputs for this workflow. */
-    public function __construct(private Repository $cache, private OwnershipBoundary $tenancy) {}
+    public function __construct(private Repository $cache) {}
 
     /**
      * Run one placement tree mutation under its owner-group atomic lock.
@@ -41,7 +40,7 @@ final readonly class ContentPlacementOwnerLock
         }
         $seconds = ContentConfiguration::positiveInteger('nvl-content.placements.lock_seconds', 30);
         $wait = ContentConfiguration::positiveInteger('nvl-content.placements.lock_wait_seconds', 10);
-        $key = 'nvl:content:placement-owner:'.$this->tenancy->key('content.placements', hash('sha256', "{$ownerType}\x00{$ownerId}\x00{$group}"));
+        $key = 'nvl:content:placement-owner:'.hash('sha256', "{$ownerType}\x00{$ownerId}\x00{$group}");
 
         return $store->lock($key, $seconds)->block($wait, $callback);
     }

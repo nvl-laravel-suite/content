@@ -14,11 +14,9 @@ use Illuminate\Database\Schema\Builder;
 use InvalidArgumentException;
 use Nvl\Content\Contracts\ContentAuthorization;
 use Nvl\Content\Models\ContentDefinition;
-use Nvl\Content\Ownership\ContentOwnership;
 use Nvl\Content\Schema\ContentSchema;
 use Nvl\Content\Support\ContentConfiguration;
 use Nvl\Media\Models\MediaAssociation;
-use Nvl\Support\Ownership\Contracts\OwnershipReadiness;
 use Throwable;
 
 /**
@@ -38,7 +36,7 @@ final class ContentDoctor
     private const COLUMN_REQUIREMENTS = ['definitions' => ['types' => ['uuid' => ['id'], 'string' => ['key', 'name', 'category', 'view', 'source_hash'], 'text' => ['description'], 'json' => ['schema', 'defaults', 'allowed_scopes', 'allowed_regions'], 'boolean' => ['is_active'], 'integer' => ['version', 'sort_order'], 'timestamp' => ['synced_at', 'orphaned_at', 'created_at', 'updated_at']], 'nullable' => ['description', 'view', 'defaults', 'allowed_scopes', 'allowed_regions', 'synced_at', 'orphaned_at', 'created_at', 'updated_at'], 'defaults' => ['category' => 'content', 'version' => 1, 'is_active' => true, 'sort_order' => 0]], 'blocks' => ['types' => ['uuid' => ['id', 'definition_id'], 'string' => ['key', 'scope', 'scope_key', 'status', 'visibility', 'definition_hash', 'definition_view', 'published_by_type', 'published_by_id', 'created_by_type', 'created_by_id', 'updated_by_type', 'updated_by_id'], 'json' => ['values', 'metadata', 'definition_schema'], 'integer' => ['definition_version', 'revision'], 'timestamp' => ['published_at', 'created_at', 'updated_at', 'deleted_at']], 'nullable' => ['values', 'metadata', 'definition_view', 'published_by_type', 'published_by_id', 'published_at', 'created_by_type', 'created_by_id', 'updated_by_type', 'updated_by_id', 'created_at', 'updated_at', 'deleted_at'], 'defaults' => ['scope' => 'global', 'scope_key' => '*', 'status' => 'draft', 'visibility' => 'public', 'revision' => 1]], 'blocks_i18n' => ['types' => ['uuid' => ['id', 'content_block_id'], 'string' => ['locale'], 'json' => ['values'], 'timestamp' => ['created_at', 'updated_at']], 'nullable' => ['created_at', 'updated_at'], 'defaults' => []], 'placements' => ['types' => ['uuid' => ['id', 'content_block_id', 'parent_id'], 'string' => ['owner_type', 'owner_id', 'group', 'key', 'region'], 'json' => ['overrides'], 'boolean' => ['is_visible'], 'integer' => ['sort_order', 'revision'], 'timestamp' => ['created_at', 'updated_at']], 'nullable' => ['parent_id', 'overrides', 'created_at', 'updated_at'], 'defaults' => ['group' => 'default', 'region' => 'main', 'sort_order' => 0, 'is_visible' => true, 'revision' => 1]], 'revisions' => ['types' => ['uuid' => ['id', 'content_block_id'], 'string' => ['event', 'actor_type', 'actor_id'], 'json' => ['snapshot'], 'integer' => ['revision'], 'timestamp' => ['created_at', 'updated_at']], 'nullable' => ['actor_type', 'actor_id', 'created_at', 'updated_at'], 'defaults' => []]];
 
     /** Initialize the package-owned inspection dependencies. */
-    public function __construct(private ContentDefinitionRegistry $definitions, private ContentDefinitionMigrationRegistry $definitionMigrations, private ContentFieldPresetRegistry $presets, private ContentFieldTypeRegistry $fieldTypes, private ContentOwnerRegistry $owners, private ContentReferenceRegistry $references, private Container $container, private DatabaseManager $database, private Factory $views, private CanonicalJson $json, private Repository $cache, private CompiledContentDefinitionCache $compiledCache, private ContentDefinitionCompilation $compilation, private ContentPresetDiagnostics $presetDiagnostics, private OwnershipReadiness $ownershipReadiness) {}
+    public function __construct(private ContentDefinitionRegistry $definitions, private ContentDefinitionMigrationRegistry $definitionMigrations, private ContentFieldPresetRegistry $presets, private ContentFieldTypeRegistry $fieldTypes, private ContentOwnerRegistry $owners, private ContentReferenceRegistry $references, private Container $container, private DatabaseManager $database, private Factory $views, private CanonicalJson $json, private Repository $cache, private CompiledContentDefinitionCache $compiledCache, private ContentDefinitionCompilation $compilation, private ContentPresetDiagnostics $presetDiagnostics) {}
 
     /**
      * Inspect package readiness without rendering a command or changing state.
@@ -112,16 +110,6 @@ final class ContentDoctor
             $checks['schema.columns'] = $columnsExist;
             $checks['schema.indexes'] = $allTablesExist && $this->probe($connection, fn (): bool => $this->requiredIndexesExist($schema));
             $checks['schema.foreign_keys'] = $allTablesExist && $this->probe($connection, fn (): bool => $this->requiredForeignKeysExist($schema));
-            if (ContentOwnership::declared()) {
-                if ($columnsExist) {
-                    foreach (['content.blocks', 'content.translations', 'content.revisions', 'content.placements'] as $key) {
-                        $this->probe($connection, fn () => $this->ownershipReadiness->assertActive($key));
-                    }
-                    $checks['schema.ownership'] = true;
-                } else {
-                    $checks['schema.ownership'] = false;
-                }
-            }
             $checks['definitions.synchronized'] = $columnsExist && $this->probe($connection, fn (): bool => $this->definitionsSynchronized($definitionList, $json));
             if ($columnsExist) {
                 $migrationHealth = $this->probe($connection, fn (): array => $this->definitionMigrationHealth($connection, $definitionList, $definitionMigrations));
@@ -295,11 +283,6 @@ final class ContentDoctor
     {
         /** @var array<string, array<string, array{columns: list<string>, unique: bool}>> $requirements */
         $requirements = ['definitions' => ['content_definitions_browse_idx' => ['columns' => ['is_active', 'category', 'sort_order'], 'unique' => false], 'content_definitions_sync_idx' => ['columns' => ['source_hash', 'orphaned_at'], 'unique' => false]], 'blocks' => ['content_blocks_scope_key_unique' => ['columns' => ['scope', 'scope_key', 'key'], 'unique' => true], 'content_blocks_definition_state_idx' => ['columns' => ['definition_id', 'status', 'visibility'], 'unique' => false], 'content_blocks_definition_version_idx' => ['columns' => ['definition_id', 'definition_version', 'id'], 'unique' => false], 'content_blocks_scope_state_idx' => ['columns' => ['scope', 'scope_key', 'status'], 'unique' => false], 'content_blocks_publication_idx' => ['columns' => ['status', 'published_at'], 'unique' => false], 'content_blocks_published_by_idx' => ['columns' => ['published_by_type', 'published_by_id'], 'unique' => false], 'content_blocks_created_by_idx' => ['columns' => ['created_by_type', 'created_by_id'], 'unique' => false], 'content_blocks_updated_by_idx' => ['columns' => ['updated_by_type', 'updated_by_id'], 'unique' => false]], 'blocks_i18n' => ['content_blocks_i18n_locale_unique' => ['columns' => ['content_block_id', 'locale'], 'unique' => true], 'content_blocks_i18n_lookup_idx' => ['columns' => ['locale', 'content_block_id'], 'unique' => false]], 'placements' => ['content_placements_owner_group_key_unique' => ['columns' => ['owner_type', 'owner_id', 'group', 'key'], 'unique' => true], 'content_placements_group_composition_idx' => ['columns' => ['owner_type', 'owner_id', 'group', 'region', 'sort_order', 'id'], 'unique' => false], 'content_placements_parent_idx' => ['columns' => ['parent_id', 'sort_order', 'id'], 'unique' => false], 'content_placements_block_idx' => ['columns' => ['content_block_id', 'is_visible'], 'unique' => false]], 'revisions' => ['content_revisions_block_unique' => ['columns' => ['content_block_id', 'revision'], 'unique' => true], 'content_revisions_event_idx' => ['columns' => ['event', 'created_at'], 'unique' => false], 'content_revisions_actor_idx' => ['columns' => ['actor_type', 'actor_id'], 'unique' => false]]];
-        if (ContentOwnership::declared()) {
-            unset($requirements['blocks']['content_blocks_scope_key_unique']);
-            $requirements['blocks']['content_owner_scope_key_unique'] = ['columns' => ['owner_scope_key', 'scope', 'scope_key', 'key'], 'unique' => true];
-            $requirements['blocks_i18n']['content_owner_locale_unique'] = ['columns' => ['owner_scope_key', 'content_block_id', 'locale'], 'unique' => true];
-        }
         foreach ($requirements as $tableKey => $expectedIndexes) {
             $indexes = $schema->getIndexes(ContentConfiguration::table($tableKey));
             foreach ($expectedIndexes as $expectedName => $expected) {
@@ -342,7 +325,7 @@ final class ContentDoctor
                         $onDelete = 'restrict';
                     }
 
-                    return $foreignKey['columns'] === $expected['columns'] && in_array($foreignKey['foreign_table'], $expectedForeignTables, true) && $foreignKey['foreign_columns'] === $expected['foreign_columns'] && ($onDelete === $expected['on_delete'] || ContentOwnership::declared() && $expected['on_delete'] === 'cascade' && in_array($onDelete, ['restrict', 'no action'], true));
+                    return $foreignKey['columns'] === $expected['columns'] && in_array($foreignKey['foreign_table'], $expectedForeignTables, true) && $foreignKey['foreign_columns'] === $expected['foreign_columns'] && $onDelete === $expected['on_delete'];
                 });
                 if (! $exists) {
                     return false;

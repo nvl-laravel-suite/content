@@ -6,7 +6,6 @@ namespace Nvl\Content\Services;
 
 use Closure;
 use Illuminate\Support\Collection;
-use Nvl\Content\Ownership\ContentOwnership;
 use Nvl\Media\Models\Media;
 use Nvl\Media\Services\MediaModelRegistry;
 
@@ -46,12 +45,6 @@ final class ContentRenderResources
         MediaModelRegistry::query()->with(['translations', 'imageVariations', 'associations'])->whereIn('id', $missing)->get()->each(function (Media $media): void {
             $this->media[$media->id] = $media;
         });
-        if (ContentOwnership::active()) {
-            $unresolved = array_diff($missing, array_keys($this->media));
-            if ($unresolved !== []) {
-                throw ContentOwnership::violation('A Content Media reference is outside the admitted owner.');
-            }
-        }
     }
 
     /**

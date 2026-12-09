@@ -54,7 +54,6 @@ use Nvl\Media\Models\MediaAssociation;
 use Nvl\Media\Services\MediaPathResolver;
 use Nvl\Support\Enums\SystemActor;
 use Nvl\Support\OwnerRegistry;
-use Nvl\Support\Ownership\Contracts\OwnershipBoundary;
 
 beforeEach(function (): void {
     Storage::fake('public');
@@ -415,7 +414,7 @@ it('fails closed for invalid route middleware unsafe URLs and unbounded definiti
     config()->set('nvl-content.routes.management.middleware', ['api', null]);
     expect(fn () => ContentRouteConfiguration::middleware('management'))->toThrow(InvalidArgumentException::class);
     expect(fn () => app(ContentBlocks::class)->create(['definition' => 'hero', 'key' => 'unsafe-url', 'scope' => 'site', 'scopeKey' => 'main-site', 'visibility' => ContentVisibility::Public, 'values' => ['links' => [['label' => 'Unsafe', 'url' => 'http://example.com']]], 'translations' => [], 'metadata' => []], SystemActor::Background))->toThrow(InvalidArgumentException::class);
-    $references = new ContentReferenceRegistry(app(), app(ContentPayloadGuard::class), app(OwnershipBoundary::class));
+    $references = new ContentReferenceRegistry(app(), app(ContentPayloadGuard::class));
     $references->register('unsafe', UnsafeReferenceResolver::class);
     expect(fn () => $references->display('unsafe', 'resource-1', new ContentValidationContext(SystemActor::Background, 'en', 'unsafe', ContentVisibility::Private)))->toThrow(InvalidArgumentException::class);
     $temporary = sys_get_temp_dir().'/nvl-content-limit-'.Str::uuid();

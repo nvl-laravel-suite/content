@@ -194,10 +194,9 @@ for media fields and load the native provider. Preserve `require_public_for_publ
 `allow_private_for_private_blocks`, maximum-per-field limits and Media authorization.
 Private projection URL issuance uses the explicit actor and caps TTL at Media's
 per-disk maximum; the host supplies delivery endpoints. Text-only content boots
-without Media. Ownership is independently optional, requiring declared resources
-and reviewed adoption for owned storage.
+without Media.
 
-Set `nvl-content.models.block` before boot; retain native UUIDs, casts, ownership,
+Set `nvl-content.models.block` before boot; retain native UUIDs, casts,
 relations, hooks and configured table/connection. Host migrations add custom columns.
 Definitions, placements, translations and revisions remain fixed package models.
 

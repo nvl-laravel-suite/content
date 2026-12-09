@@ -15,7 +15,6 @@ use Nvl\Content\Enums\ContentAbility;
 use Nvl\Content\Exceptions\StaleContentException;
 use Nvl\Content\Models\ContentBlock;
 use Nvl\Content\Models\ContentDefinition;
-use Nvl\Content\Ownership\ContentOwnership;
 use Nvl\Content\Schema\ContentFieldDefinition;
 use Nvl\Content\Schema\ContentSchema;
 use Nvl\Content\Support\ContentConfiguration;
@@ -29,9 +28,9 @@ use Nvl\Support\Enums\SystemActor;
  */
 final class ContentDefinitions
 {
-    public function __construct(private CanonicalActorResolver $actors, private ContentAuthorization $authorization, private ContentDefinitionRegistry $definitions, private ContentDefinitionMigrationRegistry $migrations, private ContentDefinitionSyncLock $syncLock, private CanonicalJson $json, private ContentPlatformCatalogGuard $platformCatalog, private ContentCodeCatalogUsage $catalogUsage, private ContentBlockDefinitionMigrator $migrator, private ContentFieldPresetRegistry $presets, private ContentSchemaCompiler $compiler, private ContentJsonSchemaBuilder $jsonSchemas) {}
+    public function __construct(private CanonicalActorResolver $actors, private ContentAuthorization $authorization, private ContentDefinitionRegistry $definitions, private ContentDefinitionMigrationRegistry $migrations, private ContentDefinitionSyncLock $syncLock, private CanonicalJson $json, private ContentBlockDefinitionMigrator $migrator, private ContentFieldPresetRegistry $presets, private ContentSchemaCompiler $compiler, private ContentJsonSchemaBuilder $jsonSchemas) {}
 
-    /** Synchronize the deployment-owned definition catalog after central authorization.
+    /** Synchronize the deployment-owned definition catalog.
      * @return array{create:list<string>,update:list<string>,unchanged:list<string>,orphan:list<string>,applied:bool}
      */
     public function sync(Authenticatable|SystemActor $actor, bool $dryRun = false): array
@@ -39,7 +38,6 @@ final class ContentDefinitions
         if ($actor instanceof Authenticatable) {
             $actor = $this->actors->resolve($actor);
         }
-        $this->platformCatalog->authorize();
         $this->authorization->authorize(ContentAbility::SyncDefinitions, $actor);
         $registered = [];
         foreach ($this->definitions->all() as $definition) {
@@ -112,7 +110,7 @@ final class ContentDefinitions
             throw new InvalidArgumentException("Content definition [{$definition['key']}] cannot decrease from version "."{$model->version} to {$definition['version']}.");
         }
         if ($definition['version'] > $model->version) {
-            $versions = ContentOwnership::declared() ? $this->catalogUsage->versions($model->id) : ContentModelRegistry::query()->withTrashed()->where('definition_id', $model->id)->distinct()->pluck('definition_version');
+            $versions = ContentModelRegistry::query()->withTrashed()->where('definition_id', $model->id)->distinct()->pluck('definition_version');
             foreach ($versions as $version) {
                 if (! is_int($version) && ! is_string($version)) {
                     throw new InvalidArgumentException("Content definition [{$definition['key']}] has an invalid stored block version.");

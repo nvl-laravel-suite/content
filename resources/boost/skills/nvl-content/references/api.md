@@ -18,7 +18,6 @@ Search for the relevant fully qualified service or contract and read only its ma
 - `Nvl\Content\Contracts\ContentReferenceResolver`
 - `Nvl\Content\Contracts\ContentSnapshotIntegrity`
 - `Nvl\Content\Contracts\ContentStorage`
-- `Nvl\Content\Contracts\OwnershipSafeContentReferenceResolver`
 - `Nvl\Content\Database\Factories\ContentBlockFactory`
 - `Nvl\Content\Database\Factories\ContentBlockTranslationFactory`
 - `Nvl\Content\Database\Factories\ContentDefinitionFactory`
@@ -198,17 +197,6 @@ public abstract function blocks(): Illuminate\Database\Eloquent\Builder
 resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Content\Models\ContentBlock>
 public abstract function connection(): Illuminate\Database\Connection
 public abstract function owned(): bool
-```
-
-## Nvl\Content\Contracts\OwnershipSafeContentReferenceResolver
-
-```text
-interface Nvl\Content\Contracts\OwnershipSafeContentReferenceResolver extends Nvl\Content\Contracts\ContentReferenceResolver
-public abstract function alias(): string
-public abstract function display(string $identifier, Nvl\Content\Validation\ContentValidationContext $context): ?array
-@return (array<string, mixed> | null)
-public abstract function exists(string $identifier, Nvl\Content\Validation\ContentValidationContext $context): bool
-public abstract function ownershipRecord(string $identifier, Nvl\Content\Validation\ContentValidationContext $context): ?Illuminate\Database\Eloquent\Model
 ```
 
 ## Nvl\Content\Database\Factories\ContentBlockFactory
@@ -434,9 +422,8 @@ public static function tryFrom(string|int $value): ?static
 ## Nvl\Content\Events\ContentBlockChanged
 
 ```text
-final class Nvl\Content\Events\ContentBlockChanged implements Nvl\Support\Contracts\DomainEvent, Nvl\Support\Ownership\Contracts\OwnershipQueuedJob
+final class Nvl\Content\Events\ContentBlockChanged implements Nvl\Support\Contracts\DomainEvent
 public function __construct(string $blockId, Nvl\Content\Enums\ContentRevisionEvent $event, int $revision, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, int $schemaVersion=1): mixed
-public function ownershipJobEnvelope(): Nvl\Support\Ownership\ValueObjects\OwnershipJobEnvelope
 public function schemaVersion(): int
 public readonly array $actor
 @var array{type: string, id: mixed, system: bool}
@@ -449,9 +436,8 @@ public readonly int $schemaVersion
 ## Nvl\Content\Events\ContentPlacementChanged
 
 ```text
-final class Nvl\Content\Events\ContentPlacementChanged implements Nvl\Support\Contracts\DomainEvent, Nvl\Support\Ownership\Contracts\OwnershipQueuedJob
+final class Nvl\Content\Events\ContentPlacementChanged implements Nvl\Support\Contracts\DomainEvent
 public function __construct(string $placementId, Nvl\Content\Enums\ContentPlacementEvent $event, int $revision, Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor, ?string $ownerType=null, ?string $ownerId=null, ?string $group=null, ?string $blockId=null, int $schemaVersion=1): mixed
-public function ownershipJobEnvelope(): Nvl\Support\Ownership\ValueObjects\OwnershipJobEnvelope
 public function schemaVersion(): int
 public readonly array $actor
 @var array{type: string, id: mixed, system: bool}
@@ -683,17 +669,10 @@ public function translationParameters(): array
 ## Nvl\Content\Models\ContentBlock
 
 ```text
-class Nvl\Content\Models\ContentBlock extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable, Nvl\Translatable\Contracts\TranslatableModel
-public const string OWNERSHIP_RESOURCE="content.blocks"
-public static function allowsCentralCatalog(): bool
+class Nvl\Content\Models\ContentBlock extends Illuminate\Database\Eloquent\Model implements Nvl\Translatable\Contracts\TranslatableModel
 public function definition(): Illuminate\Database\Eloquent\Relations\BelongsTo
 @return BelongsTo<ContentDefinition, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\BelongsTo<Nvl\Content\Models\ContentDefinition, $this>
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public function getAllTranslations(): Illuminate\Database\Eloquent\Collection
 @return Collection<int, Model>
 resolved @return Illuminate\Database\Eloquent\Collection<int, Illuminate\Database\Eloquent\Model>
@@ -709,16 +688,9 @@ public function getTranslatedAttributes(?string $locale=null): array
 public function getTranslation(?string $locale=null, bool $withFallback=true): ?Illuminate\Database\Eloquent\Model
 public function hasTranslation(?string $locale=null): bool
 public function isTranslatableAttribute(string $key): bool
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Content\Models\ContentBlock>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
 public function placements(): Illuminate\Database\Eloquent\Relations\HasMany
 @return HasMany<ContentPlacement, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\HasMany<Nvl\Content\Models\ContentPlacement, $this>
-public function refresh(): static
-public function refreshForUpdate(): static
 public function resolveRouteBinding(mixed $value, mixed $field=null): ?Nvl\Content\Models\ContentBlock
 @param mixed $value
 @param (string | null) $field
@@ -729,8 +701,6 @@ public function resolveTranslation(string $field, ?string $locale=null): Nvl\Tra
 public function revisions(): Illuminate\Database\Eloquent\Relations\HasMany
 @return HasMany<ContentRevision, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\HasMany<Nvl\Content\Models\ContentRevision, $this>
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
 public function scopeOrderByTranslated(Illuminate\Database\Eloquent\Builder $query, string $field, string $direction="asc", ?string $locale=null): Illuminate\Database\Eloquent\Builder
 @param Builder<static> $query
 resolved @param Illuminate\Database\Eloquent\Builder<Nvl\Content\Models\ContentBlock> $query
@@ -834,27 +804,12 @@ resolved @property Nvl\Content\Enums\ContentVisibility $visibility
 ## Nvl\Content\Models\ContentBlockTranslation
 
 ```text
-final class Nvl\Content\Models\ContentBlockTranslation extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable
-public const string OWNERSHIP_RESOURCE="content.translations"
+final class Nvl\Content\Models\ContentBlockTranslation extends Illuminate\Database\Eloquent\Model
 public function block(): Illuminate\Database\Eloquent\Relations\BelongsTo
 @return BelongsTo<ContentBlock, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\BelongsTo<Nvl\Content\Models\ContentBlock, $this>
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public function getConnectionName(): ?string
 public function getTable(): string
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Content\Models\ContentBlockTranslation>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
 @property-read ContentBlock $block
 resolved @property-read Nvl\Content\Models\ContentBlock $block
 @property string $content_block_id
@@ -898,37 +853,22 @@ resolved @property (Illuminate\Support\Carbon | null) $synced_at
 ## Nvl\Content\Models\ContentPlacement
 
 ```text
-final class Nvl\Content\Models\ContentPlacement extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable
+final class Nvl\Content\Models\ContentPlacement extends Illuminate\Database\Eloquent\Model
 public const string DEFAULT_GROUP="default"
-public const string OWNERSHIP_RESOURCE="content.placements"
 public function block(): Illuminate\Database\Eloquent\Relations\BelongsTo
 @return BelongsTo<ContentBlock, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\BelongsTo<Nvl\Content\Models\ContentBlock, $this>
 public function children(): Illuminate\Database\Eloquent\Relations\HasMany
 @return HasMany<ContentPlacement, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\HasMany<Nvl\Content\Models\ContentPlacement, $this>
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public function getConnectionName(): ?string
 public function getTable(): string
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Content\Models\ContentPlacement>
 public function owner(): Illuminate\Database\Eloquent\Relations\MorphTo
 @return MorphTo<Model, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\MorphTo<Illuminate\Database\Eloquent\Model, $this>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
 public function parent(): Illuminate\Database\Eloquent\Relations\BelongsTo
 @return BelongsTo<ContentPlacement, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\BelongsTo<Nvl\Content\Models\ContentPlacement, $this>
-public function refresh(): static
-public function refreshForUpdate(): static
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
 @property-read ContentBlock $block
 resolved @property-read Nvl\Content\Models\ContentBlock $block
 @property-read Collection<int, ContentPlacement> $children
@@ -954,27 +894,12 @@ resolved @property-read (Nvl\Content\Models\ContentPlacement | null) $parent
 ## Nvl\Content\Models\ContentRevision
 
 ```text
-final class Nvl\Content\Models\ContentRevision extends Illuminate\Database\Eloquent\Model implements Nvl\Support\Ownership\Contracts\Ownable
-public const string OWNERSHIP_RESOURCE="content.revisions"
+final class Nvl\Content\Models\ContentRevision extends Illuminate\Database\Eloquent\Model
 public function block(): Illuminate\Database\Eloquent\Relations\BelongsTo
 @return BelongsTo<ContentBlock, $this>
 resolved @return Illuminate\Database\Eloquent\Relations\BelongsTo<Nvl\Content\Models\ContentBlock, $this>
-public function delete(): mixed
-@return ($this is Pivot ? (bool | int | null) : (bool | null))
-resolved @return ($this is Illuminate\Database\Eloquent\Relations\Pivot ? (bool | int | null) : (bool | null))
-public function fresh(mixed $with=[]): ?static
-@param (array<array-key, mixed> | string) $with
 public function getConnectionName(): ?string
 public function getTable(): string
-public function newQueryForRestoration(mixed $ids): Illuminate\Database\Eloquent\Builder
-@param (int | string | array<array-key, (int | string)>) $ids
-@return Builder<static>
-resolved @return Illuminate\Database\Eloquent\Builder<Nvl\Content\Models\ContentRevision>
-public static function ownershipDefinition(): Nvl\Support\Ownership\ValueObjects\OwnershipDefinition
-public function refresh(): static
-public function refreshForUpdate(): static
-public function save(array $options=[]): bool
-@param array<string, mixed> $options
 @property (string | null) $actor_id
 @property (string | null) $actor_type
 @property-read ContentBlock $block
@@ -1125,7 +1050,7 @@ public function restoreCompiled(array $definitions): void
 
 ```text
 final class Nvl\Content\Services\ContentDefinitions
-public function __construct(Nvl\Support\Auth\CanonicalActorResolver $actors, Nvl\Content\Contracts\ContentAuthorization $authorization, Nvl\Content\Services\ContentDefinitionRegistry $definitions, Nvl\Content\Services\ContentDefinitionMigrationRegistry $migrations, Nvl\Content\Services\ContentDefinitionSyncLock $syncLock, Nvl\Content\Services\CanonicalJson $json, Nvl\Content\Services\ContentPlatformCatalogGuard $platformCatalog, Nvl\Content\Services\ContentCodeCatalogUsage $catalogUsage, Nvl\Content\Services\ContentBlockDefinitionMigrator $migrator, Nvl\Content\Services\ContentFieldPresetRegistry $presets, Nvl\Content\Services\ContentSchemaCompiler $compiler, Nvl\Content\Services\ContentJsonSchemaBuilder $jsonSchemas): mixed
+public function __construct(Nvl\Support\Auth\CanonicalActorResolver $actors, Nvl\Content\Contracts\ContentAuthorization $authorization, Nvl\Content\Services\ContentDefinitionRegistry $definitions, Nvl\Content\Services\ContentDefinitionMigrationRegistry $migrations, Nvl\Content\Services\ContentDefinitionSyncLock $syncLock, Nvl\Content\Services\CanonicalJson $json, Nvl\Content\Services\ContentBlockDefinitionMigrator $migrator, Nvl\Content\Services\ContentFieldPresetRegistry $presets, Nvl\Content\Services\ContentSchemaCompiler $compiler, Nvl\Content\Services\ContentJsonSchemaBuilder $jsonSchemas): mixed
 public function all(Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor $actor): Illuminate\Support\Collection
 @return Collection<int, covariant array{key: string, name: string, description: (string | null), category: string, version: int, view: (string | null), schema: ContentSchema, defaults: array<string, mixed>, allowedScopes: list<string>, allowedRegions: list<string>, isActive: bool, sortOrder: int, jsonSchema: array<string, mixed>}>
 resolved @return Illuminate\Support\Collection<int, covariant array{key: string, name: string, description: (string | null), category: string, version: int, view: (string | null), schema: Nvl\Content\Schema\ContentSchema, defaults: array<string, mixed>, allowedScopes: list<string>, allowedRegions: list<string>, isActive: bool, sortOrder: int, jsonSchema: array<string, mixed>}>
@@ -1158,7 +1083,7 @@ public static function projectionColumns(array $columns): array
 
 ```text
 final readonly class Nvl\Content\Services\ContentOwnerDeletion
-public function __construct(Nvl\Content\Services\ContentOwnerRegistry $owners, Nvl\Content\Services\ContentIdentityGuard $identities, Nvl\Content\Services\ContentPlacementOwnerLock $locks, Nvl\Content\Services\ContentMediaSynchronizer $media, Nvl\Support\Ownership\Contracts\OwnershipModelPersistence $persistence): mixed
+public function __construct(Nvl\Content\Services\ContentOwnerRegistry $owners, Nvl\Content\Services\ContentIdentityGuard $identities, Nvl\Content\Services\ContentPlacementOwnerLock $locks, Nvl\Content\Services\ContentMediaSynchronizer $media): mixed
 public function execute(Illuminate\Database\Eloquent\Model $owner, Closure $delete): ?bool
 @param Closure(): (bool | null) $delete
 ```
@@ -1184,7 +1109,7 @@ public function update(Nvl\Content\Models\ContentPlacement|string $placement, ar
 
 ```text
 final class Nvl\Content\Services\ContentReader
-public function __construct(Nvl\Support\Auth\CanonicalActorResolver $actors, Nvl\Content\Contracts\ContentAuthorization $authorization, Nvl\Content\Services\ContentIdentityGuard $identities, Nvl\Content\Services\ContentOwnerRegistry $owners, Nvl\Support\Ownership\Contracts\OwnershipBoundary $boundary, Nvl\Content\Services\ContentLocalePolicy $locales, Nvl\Content\Services\ContentLocalizedValues $localizedValues, Nvl\Content\Services\ContentCatalogCopyRegistry $copies, Nvl\Content\Services\ContentMediaReferences $media, Nvl\Content\Services\ContentSnapshotIntegrity $integrity): mixed
+public function __construct(Nvl\Support\Auth\CanonicalActorResolver $actors, Nvl\Content\Contracts\ContentAuthorization $authorization, Nvl\Content\Services\ContentIdentityGuard $identities, Nvl\Content\Services\ContentOwnerRegistry $owners, Nvl\Content\Services\ContentLocalePolicy $locales, Nvl\Content\Services\ContentLocalizedValues $localizedValues, Nvl\Content\Services\ContentCatalogCopyRegistry $copies, Nvl\Content\Services\ContentMediaReferences $media, Nvl\Content\Services\ContentSnapshotIntegrity $integrity): mixed
 public function composition(Illuminate\Database\Eloquent\Model $owner, array $context=[]): array
 @param array{actor?: (Authenticatable | SystemActor), group?: string, locale?: string, publicOnly?: bool} $context
 resolved @param array{actor?: (Illuminate\Contracts\Auth\Authenticatable | Nvl\Support\Enums\SystemActor), group?: string, locale?: string, publicOnly?: bool} $context

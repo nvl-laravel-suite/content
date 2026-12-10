@@ -91,7 +91,7 @@ final class ContentServiceProvider extends ServiceProvider
         $this->validateUriSchemeConfiguration();
         $authorization = config('nvl-content.authorization.class', ConfiguredContentAuthorization::class);
         if (! is_string($authorization) || ! is_a($authorization, ContentAuthorization::class, true)) {
-            throw new InvalidArgumentException('content.authorization.class must implement ContentAuthorization.');
+            throw new InvalidArgumentException('nvl-content.authorization.class must implement ContentAuthorization.');
         }
         $this->app->bindIf(ContentAuthorization::class, $authorization);
         $this->app->singleton(ContentDefinitionRegistry::class);
@@ -179,7 +179,7 @@ final class ContentServiceProvider extends ServiceProvider
         $registry->register($this->app->make(ReferenceFieldTypeAdapter::class, ['multiple' => true]));
         $configured = config('nvl-content.field_types', []);
         if (! is_array($configured)) {
-            throw new InvalidArgumentException('content.field_types must be an array.');
+            throw new InvalidArgumentException('nvl-content.field_types must be an array.');
         }
         foreach ($configured as $alias => $class) {
             if (! is_string($alias) || ! is_string($class) || ! is_a($class, ContentFieldTypeAdapter::class, true)) {
@@ -203,7 +203,7 @@ final class ContentServiceProvider extends ServiceProvider
         }
         $configured = config('nvl-content.presets', []);
         if (! is_array($configured)) {
-            throw new InvalidArgumentException('content.presets must be an array.');
+            throw new InvalidArgumentException('nvl-content.presets must be an array.');
         }
         foreach ($configured as $alias => $configuration) {
             if (! is_string($alias)) {
@@ -272,7 +272,7 @@ final class ContentServiceProvider extends ServiceProvider
     {
         $configured = config('nvl-content.definition_migrations', []);
         if (! is_array($configured)) {
-            throw new InvalidArgumentException('content.definition_migrations must be an array.');
+            throw new InvalidArgumentException('nvl-content.definition_migrations must be an array.');
         }
         foreach ($configured as $class) {
             if (! is_string($class) || ! is_a($class, ContentDefinitionMigration::class, true)) {
@@ -291,7 +291,7 @@ final class ContentServiceProvider extends ServiceProvider
     {
         $configured = config('nvl-content.owners', []);
         if (! is_array($configured)) {
-            throw new InvalidArgumentException('content.owners must be an array.');
+            throw new InvalidArgumentException('nvl-content.owners must be an array.');
         }
         foreach ($configured as $alias => $model) {
             if (is_int($alias) && is_string($model)) {
@@ -309,7 +309,7 @@ final class ContentServiceProvider extends ServiceProvider
     {
         $configured = config('nvl-content.references', []);
         if (! is_array($configured)) {
-            throw new InvalidArgumentException('content.references must be an array.');
+            throw new InvalidArgumentException('nvl-content.references must be an array.');
         }
         foreach ($configured as $alias => $resolver) {
             if (! is_string($alias) || ! is_string($resolver) || ! is_a($resolver, ContentReferenceResolver::class, true)) {

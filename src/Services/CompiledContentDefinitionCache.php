@@ -240,9 +240,9 @@ final readonly class CompiledContentDefinitionCache
     private function packageReference(): string
     {
         if (! InstalledVersions::isInstalled('nvl/content')) {
-            return '5.x-dev';
+            return '8.x-dev';
         }
 
-        return InstalledVersions::getReference('nvl/content') ?? InstalledVersions::getPrettyVersion('nvl/content') ?? '5.x-dev';
+        return InstalledVersions::getReference('nvl/content') ?? InstalledVersions::getPrettyVersion('nvl/content') ?? '8.x-dev';
     }
 }

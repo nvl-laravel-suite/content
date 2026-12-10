@@ -607,9 +607,14 @@ final class ContentReader
         $targetType = $this->owners->type($target);
         $targetId = $this->owners->id($target);
         $this->owners->assertGroup($target, $source['group']);
-        foreach ($source['mediaIds'] as $sourceId) {
-            $destinationId = $mediaMap[$sourceId] ?? throw new InvalidArgumentException("Missing copied Media mapping for [{$sourceId}].");
-            MediaModelRegistry::query()->whereKey($destinationId)->firstOrFail();
+        if ($source['mediaIds'] !== []) {
+            if (config('nvl-content.media.enabled', false) !== true || ! class_exists(MediaModelRegistry::class)) {
+                throw new InvalidArgumentException('Content Media fields require the enabled nvl/media adapter.');
+            }
+            foreach ($source['mediaIds'] as $sourceId) {
+                $destinationId = $mediaMap[$sourceId] ?? throw new InvalidArgumentException("Missing copied Media mapping for [{$sourceId}].");
+                MediaModelRegistry::query()->whereKey($destinationId)->firstOrFail();
+            }
         }
         $placementIds = [];
         $blockIds = [];

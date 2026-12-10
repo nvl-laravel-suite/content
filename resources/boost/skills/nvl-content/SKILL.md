@@ -59,7 +59,7 @@ must reject private blocks without consulting mutable live block state.
 ## Models and optional integrations
 
 Select `nvl-content.models.block` before provider boot with a concrete ContentBlock
-subclass. Retain UUIDs, required casts, native persistence/query hooks, ownership,
+subclass. Retain UUIDs, required casts, native persistence/query hooks,
 relations and package-configured storage. Fixed definitions, translations,
 placements and revisions have no replacement selector. Added fields need host migrations.
 

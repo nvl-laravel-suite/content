@@ -2,14 +2,19 @@
 
 declare(strict_types=1);
 use Illuminate\Auth\GenericUser;
+use Illuminate\Cache\Repository as CacheRepository;
 use Illuminate\Config\Repository;
+use Illuminate\Contracts\Cache\Store as CacheStore;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Nvl\Content\Contracts\ContentCatalogCopyAccess;
 use Nvl\Content\Enums\ContentAlignment;
 use Nvl\Content\Enums\ContentHeadingLevel;
 use Nvl\Content\Enums\ContentLinkRelationship;
@@ -28,6 +33,7 @@ use Nvl\Content\Schema\ContentFieldDefinition;
 use Nvl\Content\Schema\ContentSchema;
 use Nvl\Content\Services\CanonicalJson;
 use Nvl\Content\Services\ContentBlocks;
+use Nvl\Content\Services\ContentCatalogCopyRegistry;
 use Nvl\Content\Services\ContentDefinitionLoader;
 use Nvl\Content\Services\ContentDefinitionRegistry;
 use Nvl\Content\Services\ContentDefinitions;
@@ -429,4 +435,151 @@ it('fails closed for invalid route middleware unsafe URLs and unbounded definiti
     } finally {
         File::deleteDirectory($temporary);
     }
+});
+
+it('diagnoses lock support against configured placement and definition lock stores', function (): void {
+    Cache::extend('non-locking-test', static function (): CacheRepository {
+        $store = new class implements CacheStore
+        {
+            public function get($key): mixed
+            {
+                return null;
+            }
+
+            public function many(array $keys): array
+            {
+                return [];
+            }
+
+            public function put($key, $value, $seconds): bool
+            {
+                return true;
+            }
+
+            public function putMany(array $values, $seconds): bool
+            {
+                return true;
+            }
+
+            public function increment($key, $value = 1): int|bool
+            {
+                return false;
+            }
+
+            public function decrement($key, $value = 1): int|bool
+            {
+                return false;
+            }
+
+            public function forever($key, $value): bool
+            {
+                return true;
+            }
+
+            public function touch($key, $seconds): bool
+            {
+                return true;
+            }
+
+            public function forget($key): bool
+            {
+                return true;
+            }
+
+            public function flush(): bool
+            {
+                return true;
+            }
+
+            public function getPrefix(): string
+            {
+                return '';
+            }
+        };
+
+        return new CacheRepository($store);
+    });
+    config([
+        'cache.default' => 'array',
+        'cache.stores.non_locking' => ['driver' => 'non-locking-test'],
+        'nvl-content.locks.placements.store' => 'non_locking',
+        'nvl-content.locks.definitions.store' => 'array',
+    ]);
+
+    $checks = app(ContentDoctor::class)->inspect();
+
+    expect($checks['cache.placement_locks'])->toBeFalse()
+        ->and($checks['cache.definition_sync_locks'])->toBeTrue()
+        ->and($checks['healthy'])->toBeFalse();
+});
+
+it('rejects snapshot media import cleanly when the optional media adapter is disabled', function (): void {
+    $definition = new ContentDefinitionSource(
+        key: 'snapshot-media-only',
+        name: 'Snapshot media only',
+        description: null,
+        category: 'media',
+        version: 1,
+        view: null,
+        schema: ['fields' => [['key' => 'image', 'type' => 'media', 'label' => 'Image', 'settings' => ['mime_types' => ['image/jpeg']]]]],
+        allowedScopes: ['site'],
+    );
+    app(ContentDefinitionRegistry::class)->register($definition);
+    app(ContentDefinitions::class)->sync(SystemActor::Background);
+
+    $media = Media::factory()->create([
+        'mime_type' => 'image/jpeg',
+        'extension' => 'jpg',
+        'type' => MediaType::IMAGE,
+        'is_public' => true,
+        'visibility' => MediaVisibility::Public,
+        'status' => MediaLifecycleStatus::Available,
+    ]);
+    $block = app(ContentBlocks::class)->create([
+        'definition' => 'snapshot-media-only',
+        'key' => 'snapshot-media-guard',
+        'scope' => 'site',
+        'scopeKey' => 'main-site',
+        'visibility' => ContentVisibility::Public,
+        'values' => ['image' => $media->id],
+        'translations' => [],
+        'metadata' => [],
+    ], SystemActor::Background);
+    $sourceOwner = TestContentOwner::query()->create(['name' => 'Source']);
+    $targetOwner = TestContentOwner::query()->create(['name' => 'Target']);
+    app(ContentPlacements::class)->place($block, $sourceOwner, 'default', [
+        'key' => 'hero',
+        'region' => 'main',
+        'parentId' => null,
+        'sortOrder' => 0,
+        'isVisible' => true,
+        'overrides' => [],
+    ], SystemActor::Background);
+    $snapshot = app(ContentReader::class)->exportSnapshot($sourceOwner, 'default', SystemActor::Background);
+    $sourceOwner->setAttribute('content_snapshot', $snapshot);
+    $sourceOwner->setAttribute('revision', 1);
+
+    $access = new class($sourceOwner) implements ContentCatalogCopyAccess
+    {
+        public function __construct(private readonly TestContentOwner $owner) {}
+
+        public function canonicalSource(string $ownerId, string $group, string $grantId, bool $lock = false): Model
+        {
+            return $this->owner;
+        }
+    };
+    app()->instance($access::class, $access);
+    app(ContentCatalogCopyRegistry::class)->register('page', $access::class);
+
+    $exported = app(ContentReader::class)->exportForCopy('page', (string) $sourceOwner->id, 'default', 'grant-1');
+    expect($exported['mediaIds'])->toBe([$media->id]);
+
+    config(['nvl-content.media.enabled' => false]);
+
+    expect(fn (): array => app(ContentReader::class)->importSnapshot(
+        $targetOwner,
+        $exported,
+        [$media->id => (string) Str::uuid()],
+        SystemActor::Background,
+    ))->toThrow(InvalidArgumentException::class, 'nvl/media');
 });

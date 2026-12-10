@@ -8,11 +8,11 @@ Block pagination now rejects unknown or malformed filters. Use only `key`, `scop
 
 Replace Actions and the aggregate facade with `ContentDefinitions`, `ContentBlocks`, `ContentPlacements`, `ContentReader` and `ContentRenderer`. Supply an explicit principal or `SystemActor`; pass native arrays and consume models, collections, paginators and domain arrays. There are no compatibility aliases.
 
-Rendered compositions and snapshots are native arrays. Snapshot records preserve camelCase fields, serialized schema arrays, enum string visibility and canonical checksums. Keep the complete ownership envelope when storing or transporting snapshots. Catalog copies still require explicit native Ownership grants.
+Rendered compositions and snapshots are native arrays. Snapshot records preserve camelCase fields, serialized schema arrays, enum string visibility and canonical checksums. Catalog copies require explicit catalog-copy grants.
 
 Move HTTP routes/controllers, editor bootstrap, API DTOs and Blade views into your application. Optional Spatie Data projection belongs to that consumer. The package no longer registers routes, TypeScript metadata or bundled views. View validation remains available for host-supplied views.
 
-Enable Media explicitly and supply its authorization policy when using Media fields. Register plain owners with explicit groups and wrap hard deletion with the existing Content cleanup service. Existing `ContentOwner` consumers remain supported. Replace retired Tenancy declarations through reviewed native Ownership adoption; no consumer data is deleted automatically.
+Enable Media explicitly and supply its authorization policy when using Media fields. Register plain owners with explicit groups and wrap hard deletion with the existing Content cleanup service. Existing `ContentOwner` consumers remain supported; no consumer data is deleted automatically.
 
 `date_time` fields now require RFC 3339 offsets with a colon (`Z` or `+02:00`); values such as `2026-01-01T10:00:00+0000` are rejected. Fractional seconds of any precision are accepted.
 

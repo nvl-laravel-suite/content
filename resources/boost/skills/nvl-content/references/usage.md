@@ -63,7 +63,7 @@ The global scope is part of the native defaults; custom scopes declare `key_patt
 Use the built-in field shapes below and [API](api.md) for custom adapter contracts.
 Register custom `ContentFieldTypeAdapter` classes through
 `field_types`, `ContentFieldPreset` through `presets`, and `ContentReferenceResolver`
-classes through `references`. Owned references require the ownership-safe contract.
+classes through `references`.
 
 ### Built-in field shapes
 

@@ -24,7 +24,7 @@ Actor, block/placement identifiers, revisions, enum facts and optional owner/gro
 
 Existing mutation/revision guards decide publication. Caller-owned outer transactions remain the commit boundary. No extra transaction or global deduplication is invented.
 
-Actor/owner identifiers do not grant access. Listeners must preserve the captured ownership and apply their own authorization when reading storage. Readonly payload fields and native value objects are schema facts; public constructors with mixed arrays do not create a new recursive sanitization boundary. Package producer shapes are documented below; hosts must not attach models, mutable service objects or private arbitrary data.
+Actor/owner identifiers do not grant access. Listeners must apply their own authorization when reading storage. Readonly payload fields and native value objects are schema facts; public constructors with mixed arrays do not create a new recursive sanitization boundary. Package producer shapes are documented below; hosts must not attach models, mutable service objects or private arbitrary data.
 
 ## Canonical events
 
@@ -118,7 +118,7 @@ Producers and exact scheduling connection expressions (variables are resolved in
 
 ## Referenced payload types
 
-Native event field types are listed above; nested declared fields and backed enum values follow. Private captured envelopes are included because serialized/queued objects retain them. Dates use `Carbon\CarbonImmutable`. Events retain captured actor facts and the private native Ownership envelope, never the supplied principal object.
+Native event field types are listed above; nested declared fields and backed enum values follow. Dates use `Carbon\CarbonImmutable`. Events retain captured actor facts, never the supplied principal object.
 
 ### ContentPlacementEvent
 
@@ -134,7 +134,7 @@ Backed string values: `Created = created`, `Updated = updated`, `Published = pub
 
 ## Deferred acceptance checks
 
-Final testing must compare catalog types/defaults/aliases with actual classes, recursively inspect producer payloads, and prove source outer commit, nested rollback, unrelated connection independence and retry behavior without an uncommitted test-harness transaction. Where applicable it must cover cached/queued listeners, canonical fakes, ownership capture, package no-op guards and observational failure containment. This document does not report those checks as passing.
+Final testing must compare catalog types/defaults/aliases with actual classes, recursively inspect producer payloads, and prove source outer commit, nested rollback, unrelated connection independence and retry behavior without an uncommitted test-harness transaction. Where applicable it must cover cached/queued listeners, canonical fakes, package no-op guards and observational failure containment. This document does not report those checks as passing.
 
 ## Consumer event assertions
 

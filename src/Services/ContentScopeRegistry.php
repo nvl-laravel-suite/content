@@ -53,7 +53,7 @@ final class ContentScopeRegistry
     {
         $configured = config('nvl-content.scopes', []);
         if (! is_array($configured)) {
-            throw new InvalidArgumentException('content.scopes must be an array.');
+            throw new InvalidArgumentException('nvl-content.scopes must be an array.');
         }
         $scopes = [];
         foreach ($configured as $alias => $settings) {

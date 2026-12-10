@@ -11,12 +11,14 @@ use Illuminate\Contracts\View\Factory;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Schema\Builder;
+use Illuminate\Support\Facades\Cache;
 use InvalidArgumentException;
 use Nvl\Content\Contracts\ContentAuthorization;
 use Nvl\Content\Models\ContentDefinition;
 use Nvl\Content\Schema\ContentSchema;
 use Nvl\Content\Support\ContentConfiguration;
 use Nvl\Media\Models\MediaAssociation;
+use Nvl\Support\Config\PackageOptions;
 use Throwable;
 
 /**
@@ -55,8 +57,8 @@ final class ContentDoctor
         $database = $this->database;
         $views = $this->views;
         $json = $this->json;
-        $cache = $this->cache;
-        $cacheSupportsLocks = $cache->getStore() instanceof LockProvider;
+        $placementLocksSupported = $this->lockStoreSupportsLocks('placements');
+        $definitionSyncLocksSupported = $this->lockStoreSupportsLocks('definitions');
         $cacheEnabled = config('nvl-content.compiled_cache.enabled', false) === true;
         $cacheRequired = config('nvl-content.compiled_cache.required', false) === true;
         $compiled = $cacheEnabled || $cacheRequired ? $this->compiledCache->inspect() : null;
@@ -75,7 +77,7 @@ final class ContentDoctor
         } catch (Throwable $exception) {
             $definitionError = $exception->getMessage();
         }
-        $checks = ['binding.authorization' => $container->bound(ContentAuthorization::class), 'definitions' => array_map(static fn (array $definition): string => $definition['key'], $definitionList), 'definition_migrations' => $definitionMigrations->identifiers(), 'presets' => $presets->aliases(), 'field_types' => $fieldTypes->aliases(), 'owners' => $owners->aliases(), 'references' => $references->aliases(), 'view.default' => $this->defaultViewExists($views), 'cache.placement_locks' => $cacheSupportsLocks, 'cache.definition_sync_locks' => $cacheSupportsLocks];
+        $checks = ['binding.authorization' => $container->bound(ContentAuthorization::class), 'definitions' => array_map(static fn (array $definition): string => $definition['key'], $definitionList), 'definition_migrations' => $definitionMigrations->identifiers(), 'presets' => $presets->aliases(), 'field_types' => $fieldTypes->aliases(), 'owners' => $owners->aliases(), 'references' => $references->aliases(), 'view.default' => $this->defaultViewExists($views), 'cache.placement_locks' => $placementLocksSupported, 'cache.definition_sync_locks' => $definitionSyncLocksSupported];
         $checks['definitions.compilation'] = $definitionError === null;
         if ($definitionError !== null) {
             $checks['definitions.compilation_error'] = $definitionError;
@@ -156,6 +158,19 @@ final class ContentDoctor
         $checks['healthy'] = $healthy;
 
         return $checks;
+    }
+
+    /** Native Content operation. */
+    private function lockStoreSupportsLocks(string $purpose): bool
+    {
+        try {
+            $name = PackageOptions::lockStore('content', $purpose);
+            $repository = $name === config('cache.default') ? $this->cache : Cache::store($name);
+
+            return $repository->getStore() instanceof LockProvider;
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     /** Native Content operation. */

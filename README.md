@@ -7,7 +7,7 @@ Native Laravel services for schema-defined, localized reusable blocks, owner pla
 - `ContentDefinitions::sync($actor)`, `planMigration($actor)`, `migrate($plan, $actor)` manage definitions and bounded version migrations.
 - `ContentBlocks::create($input, $actor)`, `update($block, $input, $actor)`, `publish($block, $expectedRevision, $actor)`, `archive`, `delete` and `restore` return native models or mutation outcomes.
 - `ContentPlacements::place($block, $owner, $group, $input, $actor)`, `update`, `move`, `replace` and `delete` retain tree, revision and atomicity checks. `move` returns the ordered placement models.
-- `ContentReader` returns models, Laravel collections/paginators, scope values and native compositions. `exportSnapshot($owner, $group, $actor)` produces durable scalar arrays. Explicit native Ownership catalog-copy grants are revalidated by `exportForCopy` and `importSnapshot`.
+- `ContentReader` returns models, Laravel collections/paginators, scope values and native compositions. `exportSnapshot($owner, $group, $actor)` produces durable scalar arrays. Explicit catalog-copy grants are revalidated by `exportForCopy` and `importSnapshot`.
 - `ContentRenderer::render(Model $owner, array $context = []): array` requires an explicit `actor` and accepts `group`, `locale` and `publicOnly` context. It returns bounded domain content. Hosts supply presentation, routes, policies and API projections.
 
 Actors are `Illuminate\Contracts\Auth\Authenticatable|Nvl\Support\Enums\SystemActor`. Background actors and principals both require the configured host policy. Public rendering accepts the explicit `PublicActor::Anonymous` marker. Services never read an ambient request or current principal.
@@ -28,7 +28,7 @@ Media is optional. Install `nvl/media`, bind its native authorization policy and
 
 Private Media projections pass the explicit actor into native signed-link issuance. Their lifetime is the shorter of Content's `media.private_url_ttl_minutes` and Media's per-disk maximum. The host supplies Media's named delivery routes; Content does not register endpoints.
 
-Native Ownership is opt-in through declared model resources. Retired Tenancy bridge configuration and implicit schema conversion are not supported. Existing consumer storage is never deleted by this migration.
+Existing consumer storage is preserved; configure `nvl-content.connection`, table names and `nvl-content.models.block` before boot.
 
 HTTP, editor bootstrap, DTO and Blade examples are active consumer-owned fixtures under `tests/Fixtures/Consumer`. They use native Laravel validation and explicit array projections; the package has no Spatie Data dependency. See [event delivery](docs/events.md).
 

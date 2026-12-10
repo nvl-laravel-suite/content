@@ -33,7 +33,7 @@ final class ContentDefinitionLoader
         $rawDefinitions = [];
         $configured = config('nvl-content.definitions', []);
         if (! is_array($configured)) {
-            throw new InvalidArgumentException('content.definitions must be an array.');
+            throw new InvalidArgumentException('nvl-content.definitions must be an array.');
         }
         $rawDefinitions = $this->appendDefinitions($rawDefinitions, $configured, 'configuration');
         foreach ($this->definitionFiles() as $file) {
@@ -125,10 +125,10 @@ final class ContentDefinitionLoader
         $optionalPaths = config('nvl-content.definition_paths', []);
         $requiredPaths = config('nvl-content.required_definition_paths', []);
         if (! is_array($optionalPaths)) {
-            throw new InvalidArgumentException('content.definition_paths must be an array.');
+            throw new InvalidArgumentException('nvl-content.definition_paths must be an array.');
         }
         if (! is_array($requiredPaths)) {
-            throw new InvalidArgumentException('content.required_definition_paths must be an array.');
+            throw new InvalidArgumentException('nvl-content.required_definition_paths must be an array.');
         }
         $roots = $this->allowedRoots();
         /** @var list<string> $files */
@@ -191,7 +191,7 @@ final class ContentDefinitionLoader
     {
         $configured = config('nvl-content.allowed_definition_roots', [base_path()]);
         if (! is_array($configured) || $configured === []) {
-            throw new InvalidArgumentException('content.allowed_definition_roots must contain at least one path.');
+            throw new InvalidArgumentException('nvl-content.allowed_definition_roots must contain at least one path.');
         }
         $roots = [];
         foreach ($configured as $root) {

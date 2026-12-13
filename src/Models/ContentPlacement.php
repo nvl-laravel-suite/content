@@ -17,6 +17,7 @@ use Nvl\Content\Relations\StringBelongsTo;
 use Nvl\Content\Services\ContentModelRegistry;
 use Nvl\Content\Support\ContentConfiguration;
 use Nvl\Support\Config\PackageStorage;
+use Nvl\Support\Relations\StringMorphTo;
 
 /**
  * Ordered placement of a reusable block within an allowlisted owner.
@@ -108,7 +109,7 @@ final class ContentPlacement extends Model
      */
     public function owner(): MorphTo
     {
-        return $this->morphTo('owner', 'owner_type', 'owner_id');
+        return StringMorphTo::forModel($this, 'owner_id', 'owner_type', 'owner');
     }
 
     /**

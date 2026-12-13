@@ -17,7 +17,7 @@
         "ext-json": "*",
         "ext-mbstring": "*",
         "laravel/framework": "^13.0",
-        "nvl/core": "^8.0",
+        "nvl/core": "^8.1",
         "nvl/translatable": "^8.0",
         "opis/json-schema": "^2.6",
         "php": "^8.4",

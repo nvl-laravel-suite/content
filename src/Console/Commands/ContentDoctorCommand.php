@@ -15,7 +15,8 @@ final class ContentDoctorCommand extends Command
 {
     protected $signature = 'nvl:content:doctor
         {--strict : Return a non-zero status when any required check fails}
-        {--format=text : Output format: text or json}';
+        {--format=text : Output format: text or json}
+        {--json : Output JSON (shorthand for --format=json)}';
 
     /** @var string */
     protected $description = 'Inspect the NVL Content installation without changing state';
@@ -23,7 +24,7 @@ final class ContentDoctorCommand extends Command
     /** Native Content operation. */
     public function handle(ContentDoctor $doctor): int
     {
-        $format = $this->option('format');
+        $format = $this->option('json') ? 'json' : $this->option('format');
         if (! is_string($format) || ! in_array($format, ['text', 'json'], true)) {
             throw new InvalidArgumentException('The content doctor format must be text or json.');
         }

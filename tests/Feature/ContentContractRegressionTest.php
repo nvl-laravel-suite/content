@@ -366,11 +366,11 @@ it('keeps editor block and placement key lookups byte exact', function (): void 
     app(ContentPlacements::class)->place($block, $owner, 'homepage', ['key' => 'Hero-Case-Slot', 'region' => 'main', 'parentId' => null, 'sortOrder' => 0, 'isVisible' => true, 'overrides' => []], $actor);
     expect(fn () => app(ContentReader::class)->find('editor-case-block', $actor))->toThrow(ModelNotFoundException::class)->and(fn () => app(ContentReader::class)->placement($owner, 'homepage', 'hero-case-slot', $actor))->toThrow(ModelNotFoundException::class);
 });
-it('compiles byte-exact value comparisons for supported database drivers', function (string $driver, string $identityFragment, string $lengthFragment): void {
+it('compiles byte-exact value comparisons for supported database drivers', function (string $driver, string $identityFragment, string $indexOrLengthFragment): void {
     $grammar = DB::connection()->getQueryGrammar();
     $expression = (new ExactTextValueComparison('wrapped_key', $driver))->getValue($grammar);
-    expect($expression)->toContain($identityFragment)->toContain($lengthFragment)->and(substr_count($expression, '?'))->toBe(2);
-})->with(['PostgreSQL' => ['pgsql', 'COLLATE "C"', 'OCTET_LENGTH'], 'SQLite' => ['sqlite', 'COLLATE BINARY', 'LENGTH(CAST']]);
+    expect($expression)->toContain($identityFragment)->toContain($indexOrLengthFragment)->and(substr_count($expression, '?'))->toBe(2);
+})->with(['PostgreSQL' => ['pgsql', 'COLLATE "C"', '= CAST(? AS TEXT) AND'], 'SQLite' => ['sqlite', 'COLLATE BINARY', 'LENGTH(CAST']]);
 it('rejects ambiguous unavailable and unauthorized editor identity reads', function (): void {
     $actor = SystemActor::Background;
     app(ContentBlocks::class)->create(['definition' => 'hero', 'key' => 'ambiguous-block-key', 'scope' => 'site', 'scopeKey' => 'first-site', 'visibility' => ContentVisibility::Public, 'values' => [], 'translations' => [], 'metadata' => []], $actor);

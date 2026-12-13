@@ -19,7 +19,7 @@ final readonly class ExactTextValueComparison implements Expression
     public function getValue(Grammar $grammar): string
     {
         return match ($this->driver) {
-            'pgsql' => "{$this->column} COLLATE \"C\" = CAST(? AS TEXT) COLLATE \"C\" "."AND OCTET_LENGTH({$this->column}) = OCTET_LENGTH(CAST(? AS TEXT))",
+            'pgsql' => "{$this->column} = CAST(? AS TEXT) AND {$this->column} COLLATE \"C\" = CAST(? AS TEXT) COLLATE \"C\"",
             default => "{$this->column} = ? COLLATE BINARY "."AND LENGTH(CAST({$this->column} AS BLOB)) = LENGTH(CAST(? AS BLOB))",
         };
     }
